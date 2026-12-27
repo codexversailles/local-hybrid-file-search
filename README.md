@@ -1,6 +1,19 @@
 # local-hybrid-file-search
 
-Local CPU benchmark comparing **SQLite FTS5 (BM25)**, **Dense Vector Search (`sqlite-vec` `vec0`)**, and **Hybrid Reciprocal Rank Fusion (RRF)** on messy real-world office files, producing drop-in SQL, RRF, and evaluation contracts for **Filewell**.
+A local CPU search benchmark comparing **SQLite FTS5 (BM25)**, **Dense Vector Search (`sqlite-vec` `vec0`)**, and **Hybrid Reciprocal Rank Fusion (RRF)** on messy real-world office files.
+
+## What This Project Is
+
+Most personal and office files are noisy—emails full of headers and forwarded chains, PDFs with repeated footers and broken line wraps, and tables glued together with spaces or dots. Running cloud LLMs or heavy vector databases just to find a document on your own laptop is slow, expensive, and overkill.
+
+**`local-hybrid-file-search`** explores and proves how far a **single-file, CPU-only local search engine** can go with zero cloud APIs and zero external database servers:
+
+1. **Sanitize & Chunk** — strips email headers/quote noise, repeated PDF headers/footers, line-wrap hyphens, and ASCII table borders, then splits long documents into heading-aware chunks so section context travels with every paragraph.
+2. **Store in One `.db` File** — puts document metadata, chunk text, a SQLite **FTS5** keyword index, and a **`sqlite-vec` `vec0`** vector index inside a single portable SQLite database.
+3. **Hybrid Retrieval (RRF)** — runs exact keyword search (BM25) and semantic meaning search (dense vectors) side-by-side and merges both ranked lists with Reciprocal Rank Fusion.
+4. **Compact & Swappable** — measures how much Matryoshka (MRL) truncation and `int8` scalar quantization shrink disk size without hurting recall, and tests clean in-place or schema-rebuilt model migrations.
+
+The SQL schema, RRF configuration, and evaluation queries in [`contracts/`](contracts/) are designed to be reused directly inside any local file-sorting, indexing, or desktop search app (including Rust apps built on `rusqlite`, `sqlite-vec`, and `fastembed-rs`).
 
 ## Corpus & Queries
 
@@ -14,7 +27,7 @@ Local CPU benchmark comparing **SQLite FTS5 (BM25)**, **Dense Vector Search (`sq
 ```text
 local-hybrid-file-search/
 ├── src/file_search/
-│   ├── chunker.py        # Repo 2 Filewell sanitizer + heading-aware chunking
+│   ├── chunker.py        # Text sanitizer + heading-aware chunking
 │   ├── embedders.py      # FastEmbed ONNX, SentenceTransformers 6.3.0, MRL, L2-norm, int8
 │   ├── index_sqlite.py   # Single .db (metadata + FTS5 + sqlite-vec vec0), migration, optional LanceDB
 │   └── rrf.py            # Reciprocal Rank Fusion with deterministic tie-breaking & doc dedup
@@ -23,7 +36,7 @@ local-hybrid-file-search/
 │   ├── run_eval.py       # 3-way eval, MRL/int8 sweep, Nomic ablation, migration test
 │   └── results/benchmark_summary.json
 ├── contracts/
-│   ├── schema.sql        # Canonical SQLite FTS5 + vec0 + index_meta DDL for Filewell
+│   ├── schema.sql        # Canonical SQLite FTS5 + vec0 + index_meta DDL
 │   ├── rrf_config.json   # RRF k, BM25 weights, chunking params, model prefix profiles
 │   └── eval_queries.jsonl
 └── tests/
@@ -94,17 +107,16 @@ pip install -e ".[lancedb]"
 python -m eval.run_eval --compare-lancedb
 ```
 
-## Filewell Rust Handoff
-
-Port these three contract files directly into Filewell:
+## Reusable Contracts
 
 - [`contracts/schema.sql`](contracts/schema.sql) — `index_meta`, `documents`, `chunks`, `chunks_fts` (FTS5 `unicode61 remove_diacritics 2` + triggers), and `chunks_vec` (`vec0` DDL)
 - [`contracts/rrf_config.json`](contracts/rrf_config.json) — RRF `k=60`, branch weights, BM25 column weights, chunking bounds, sanitizer rules, and model prefix profiles
-- [`contracts/eval_queries.jsonl`](contracts/eval_queries.jsonl) — 60 golden queries for Rust parity testing
+- [`contracts/eval_queries.jsonl`](contracts/eval_queries.jsonl) — 60 golden queries for parity testing across implementations
 
-Recommended Rust pairing: `rusqlite` + `sqlite-vec` with `fastembed-rs v8.0.0` (ONNX Runtime CPU, optional Windows DirectML GPU acceleration, and `qwen3`/`bert-text` Candle backends).
+For a Rust port, pair `rusqlite` + `sqlite-vec` with `fastembed-rs v8.0.0` (ONNX Runtime CPU, optional Windows DirectML GPU acceleration, and `qwen3`/`bert-text` Candle backends).
 
-## Related Repos
+## Sister Repos
 
-- Repo 1 (Clean): [`file-dedup-minhash-lab`](https://github.com/codexversailles/file-dedup-minhash-lab)
-- Repo 2 (Prep): [`doc-context-tax-debugger`](https://github.com/codexversailles/doc-context-tax-debugger)
+- [`file-dedup-minhash-lab`](https://github.com/codexversailles/file-dedup-minhash-lab) — Zero-LLM duplicate, edited-draft, and template-sibling detection with MinHash/LSH and containment queries
+- [`doc-context-tax-debugger`](https://github.com/codexversailles/doc-context-tax-debugger) — From-scratch byte-level BPE + deterministic document cleaners to measure PDF/OCR/email token waste
+- [`bpe-fertility-debugger`](https://github.com/codexversailles/bpe-fertility-debugger) — Companion BPE fertility and token-fragmentation debugger
