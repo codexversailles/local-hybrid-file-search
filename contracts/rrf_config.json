@@ -1,0 +1,119 @@
+{
+  "schema_version": "1.0.0",
+  "target_pipeline": "filewell-rust-hybrid-search",
+  "rust_stack": {
+    "sqlite_crate": "rusqlite",
+    "vector_extension": "sqlite-vec",
+    "embedder_crate": "fastembed-rs v8.0.0",
+    "supported_backends": [
+      "onnxruntime-cpu",
+      "onnxruntime-directml-windows",
+      "candle-bert-text",
+      "candle-qwen3"
+    ]
+  },
+  "rrf": {
+    "k": 60,
+    "fts_weight": 1.0,
+    "vec_weight": 1.0,
+    "candidate_pool_k": 30,
+    "top_k": 10,
+    "deduplicate_by_doc": true
+  },
+  "fts5": {
+    "bm25_weights": {
+      "title": 2.5,
+      "heading_path": 1.75,
+      "text": 1.0
+    }
+  },
+  "chunking": {
+    "max_chars": 900,
+    "overlap_chars": 150,
+    "min_chunk_chars": 40,
+    "respect_headings": true
+  },
+  "sanitizer": {
+    "schema_version": "1.1.0",
+    "preserve_initial_forwarded_body": true,
+    "unwrap_uniform_quote_blocks": true,
+    "dehyphenate_pattern": "([A-Za-z]{2,})-\\r?\\n[ \\t]*([a-z]{2,})",
+    "preserve_prefixes": [
+      "anti",
+      "co",
+      "cross",
+      "ex",
+      "extra",
+      "high",
+      "inter",
+      "long",
+      "low",
+      "mid",
+      "multi",
+      "non",
+      "post",
+      "pre",
+      "re",
+      "self",
+      "semi",
+      "short",
+      "sub",
+      "well"
+    ],
+    "drop_header_line_pattern": "(?i)^(?:message-id|mime-version|content-type|content-transfer-encoding|x-from|x-to|x-cc|x-bcc|x-folder|x-origin|x-filename|return-path|received|dkim-signature):[ \\t]*.*$",
+    "forwarded_Envelope_line_pattern": "(?i)^[ \\t]*(?:-{2,}[ \\t]*forwarded by.*|-{2,}[ \\t]*original message[ \\t]*-{2,}|begin forwarded message:|to:|cc:|bcc:|from:|sent:|date:|please respond to.*)$",
+    "truncate_thread_marker_patterns": [
+      "(?i)^[ \\t]*-{2,}[ \\t]*original message[ \\t]*-{2,}[ \\t]*$",
+      "(?i)^[ \\t]*-{5,}[ \\t]*forwarded by[ \\t]+.*$",
+      "(?i)^[ \\t]*begin forwarded message:[ \\t]*$",
+      "(?i)^[ \\t]*on[ \\t]+.+wrote:[ \\t]*$"
+    ]
+  },
+  "models": {
+    "nomic-ai/nomic-embed-text-v1.5": {
+      "runner": "fastembed",
+      "doc_prefix": "search_document: ",
+      "query_prefix": "search_query: ",
+      "native_dim": 768,
+      "mrl_dims": [768, 512, 256, 128],
+      "max_context_tokens": 8192,
+      "fastembed_returns_unnormalized": true,
+      "apply_mrl_layer_norm": false,
+      "force_l2_norm": true
+    },
+    "BAAI/bge-m3": {
+      "runner": "fastembed",
+      "doc_prefix": "",
+      "query_prefix": "",
+      "native_dim": 1024,
+      "mrl_dims": [1024],
+      "max_context_tokens": 8192,
+      "fastembed_returns_unnormalized": false,
+      "apply_mrl_layer_norm": false,
+      "force_l2_norm": true
+    },
+    "Qwen/Qwen3-Embedding-0.6B": {
+      "runner": "sentence-transformers",
+      "doc_prefix": "",
+      "query_prefix": "Instruct: Retrieve relevant office documents, emails, or financial report passages that answer the query\nQuery: ",
+      "native_dim": 1024,
+      "mrl_dims": [1024, 768, 512, 256, 128, 64, 32],
+      "max_context_tokens": 32768,
+      "fastembed_returns_unnormalized": false,
+      "apply_mrl_layer_norm": false,
+      "force_l2_norm": true
+    },
+    "google/embeddinggemma-300m": {
+      "runner": "sentence-transformers",
+      "optional": true,
+      "doc_prefix": "title: {title} | text: ",
+      "query_prefix": "task: search result | query: ",
+      "native_dim": 768,
+      "mrl_dims": [768, 512, 256, 128],
+      "max_context_tokens": 2048,
+      "fastembed_returns_unnormalized": false,
+      "apply_mrl_layer_norm": false,
+      "force_l2_norm": true
+    }
+  }
+}

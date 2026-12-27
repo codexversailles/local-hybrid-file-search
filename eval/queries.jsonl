@@ -1,0 +1,60 @@
+{"query_id": "q01", "query_type": "vague_semantic", "query": "short term bank credit line used to cover timing gaps in vendor payments and customer collections", "relevant_doc_ids": ["doclaynet_03"]}
+{"query_id": "q02", "query_type": "vague_semantic", "query": "transferring corporate employee pension obligations back to the national government", "relevant_doc_ids": ["doclaynet_01"]}
+{"query_id": "q03", "query_type": "vague_semantic", "query": "surgeon in texas talking about trusting his local community bank for seventeen years", "relevant_doc_ids": ["doclaynet_00"]}
+{"query_id": "q04", "query_type": "vague_semantic", "query": "how much a hundred dollar stock investment grew over five years with dividends reinvested", "relevant_doc_ids": ["doclaynet_02"]}
+{"query_id": "q05", "query_type": "vague_semantic", "query": "capitalizing software engineering expenses once a new product passes technical feasibility", "relevant_doc_ids": ["doclaynet_04"]}
+{"query_id": "q06", "query_type": "vague_semantic", "query": "deferred profit from contributing land to a luxury hotel condominium tower joint venture", "relevant_doc_ids": ["doclaynet_05"]}
+{"query_id": "q07", "query_type": "vague_semantic", "query": "educational brochures and thousands of workshops helping financial advisors calm nervous investors during a market downturn", "relevant_doc_ids": ["doclaynet_07"]}
+{"query_id": "q08", "query_type": "vague_semantic", "query": "multi year equipment hire purchase installment liabilities owed within one to five years", "relevant_doc_ids": ["doclaynet_08"]}
+{"query_id": "q09", "query_type": "vague_semantic", "query": "how long a former board director can keep inspecting company records after leaving office", "relevant_doc_ids": ["doclaynet_09"]}
+{"query_id": "q10", "query_type": "vague_semantic", "query": "acquiring half of an offshore labour staffing agency by issuing eight hundred thousand company shares", "relevant_doc_ids": ["doclaynet_10"]}
+{"query_id": "q11", "query_type": "vague_semantic", "query": "unbilled software installation work versus advance customer payments on unfinished contracts", "relevant_doc_ids": ["doclaynet_11"]}
+{"query_id": "q12", "query_type": "vague_semantic", "query": "holding team business discussions in a roundtable instead of slide presentations and renting boats in texas", "relevant_doc_ids": ["enron_01"]}
+{"query_id": "q13", "query_type": "vague_semantic", "query": "requesting pay grades and compensation breakdown for everyone in the scheduling group", "relevant_doc_ids": ["enron_03"]}
+{"query_id": "q14", "query_type": "vague_semantic", "query": "onsite natural gas generators powering big box retail stores during summer peak electricity hours", "relevant_doc_ids": ["enron_09"]}
+{"query_id": "q15", "query_type": "vague_semantic", "query": "step by step instructions for a colleague so she does not misplace rent spreadsheet files when saving to her hard drive", "relevant_doc_ids": ["enron_11"]}
+{"query_id": "q16", "query_type": "vague_semantic", "query": "traders unable to agree on one screen layout for combining physical and derivative book exposures", "relevant_doc_ids": ["enron_12", "enron_13"]}
+{"query_id": "q17", "query_type": "vague_semantic", "query": "single buyer paying above market gas prices to artificially distort a monthly benchmark index", "relevant_doc_ids": ["enron_23", "enron_24"]}
+{"query_id": "q18", "query_type": "vague_semantic", "query": "municipal bond or letter of credit posted with city hall until subdivision lot infrastructure is accepted", "relevant_doc_ids": ["enron_25", "enron_26"]}
+{"query_id": "q19", "query_type": "vague_semantic", "query": "changing apartment building blueprints to add one bedroom units while pursuing government mortgage financing", "relevant_doc_ids": ["enron_28"]}
+{"query_id": "q20", "query_type": "vague_semantic", "query": "concern that a drafted property settlement agreement is too vague to be legally binding without attorney review", "relevant_doc_ids": ["enron_32"]}
+{"query_id": "q21", "query_type": "exact_lexical", "query": "64.216.90.105 subnet 255.255.255.248 RC 105891", "relevant_doc_ids": ["enron_08"]}
+{"query_id": "q22", "query_type": "exact_lexical", "query": "Zarin Imam EES 713-853-7107", "relevant_doc_ids": ["enron_10"]}
+{"query_id": "q23", "query_type": "exact_lexical", "query": "Location EB30C1 Airam Arteaga x.31560", "relevant_doc_ids": ["enron_16"]}
+{"query_id": "q24", "query_type": "exact_lexical", "query": "EB3270 Nancy Hall 303-575-6490", "relevant_doc_ids": ["enron_19"]}
+{"query_id": "q25", "query_type": "exact_lexical", "query": "PG&E EOL discussions X37041", "relevant_doc_ids": ["enron_33"]}
+{"query_id": "q26", "query_type": "exact_lexical", "query": "Mike Grigsby 37031 guest password gas daily", "relevant_doc_ids": ["enron_37"]}
+{"query_id": "q27", "query_type": "exact_lexical", "query": "Trailblazer 15,000/d 2003 Hubert deal", "relevant_doc_ids": ["enron_38"]}
+{"query_id": "q28", "query_type": "exact_lexical", "query": "Parallon 75 Buck Buckner Albuquerque 87113", "relevant_doc_ids": ["enron_09"]}
+{"query_id": "q29", "query_type": "exact_lexical", "query": "Monique Sanchez Frank Ermis kholst@enron.com", "relevant_doc_ids": ["enron_06"]}
+{"query_id": "q30", "query_type": "exact_lexical", "query": "PRC review phone calls morning 10 and 11:30", "relevant_doc_ids": ["enron_07"]}
+{"query_id": "q31", "query_type": "exact_lexical", "query": "2001 Margin Plan Paula 35 million", "relevant_doc_ids": ["enron_15"]}
+{"query_id": "q32", "query_type": "exact_lexical", "query": "Nymex expiration reschedule Gas Trading Vision", "relevant_doc_ids": ["enron_29"]}
+{"query_id": "q33", "query_type": "exact_lexical", "query": "NASDAQ_FFIN_2002 Leigh Taliaferro Abilene", "relevant_doc_ids": ["doclaynet_00"]}
+{"query_id": "q34", "query_type": "exact_lexical", "query": "OTC_NSANY_2004 WPFP MHLW 241,203", "relevant_doc_ids": ["doclaynet_01"]}
+{"query_id": "q35", "query_type": "exact_lexical", "query": "NYSE_HRL_2004 Hormel $142 Packaged Foods", "relevant_doc_ids": ["doclaynet_02"]}
+{"query_id": "q36", "query_type": "exact_lexical", "query": "NASDAQ_SHEN_2003 CoBank Virginia 10 RSA 60 basis points", "relevant_doc_ids": ["doclaynet_03"]}
+{"query_id": "q37", "query_type": "exact_lexical", "query": "NASDAQ_EEFT_2000 97,023 warrants Senior Discount Notes", "relevant_doc_ids": ["doclaynet_04"]}
+{"query_id": "q38", "query_type": "exact_lexical", "query": "Victoria Partners Borgata Turnberry Associates", "relevant_doc_ids": ["doclaynet_05"]}
+{"query_id": "q39", "query_type": "exact_lexical", "query": "PLANCO Tim Seifert 500,000 Investor Survival Guide", "relevant_doc_ids": ["doclaynet_07"]}
+{"query_id": "q40", "query_type": "exact_lexical", "query": "Perkins Shipping Frances Drive Bayu Undan Brecknock", "relevant_doc_ids": ["doclaynet_10"]}
+{"query_id": "q41", "query_type": "hybrid_intent", "query": "CoBank loan quarterly financial covenant ratios and compliance", "relevant_doc_ids": ["doclaynet_03"]}
+{"query_id": "q42", "query_type": "hybrid_intent", "query": "Nissan retirement benefit obligation and actuarial loss amortization", "relevant_doc_ids": ["doclaynet_01"]}
+{"query_id": "q43", "query_type": "hybrid_intent", "query": "extraordinary gain from early repurchase of senior discount notes", "relevant_doc_ids": ["doclaynet_04"]}
+{"query_id": "q44", "query_type": "hybrid_intent", "query": "MGM allowance for doubtful casino and hotel accounts receivable", "relevant_doc_ids": ["doclaynet_05"]}
+{"query_id": "q45", "query_type": "hybrid_intent", "query": "Audit Committee charter independence and financial literacy requirements", "relevant_doc_ids": ["doclaynet_09"]}
+{"query_id": "q46", "query_type": "hybrid_intent", "query": "Broome port offshore oil drilling support base profitability", "relevant_doc_ids": ["doclaynet_10"]}
+{"query_id": "q47", "query_type": "hybrid_intent", "query": "goodwill assembled workforce and intangible asset amortization schedule", "relevant_doc_ids": ["doclaynet_11"]}
+{"query_id": "q48", "query_type": "hybrid_intent", "query": "secured loan facility maturity extension and fair value of net assets acquired", "relevant_doc_ids": ["doclaynet_08"]}
+{"query_id": "q49", "query_type": "hybrid_intent", "query": "San Marcos multifamily student housing land moratorium near Sagewood", "relevant_doc_ids": ["enron_18"]}
+{"query_id": "q50", "query_type": "hybrid_intent", "query": "San Juan gas index outlier physical trades versus financial swaps", "relevant_doc_ids": ["enron_23", "enron_24"]}
+{"query_id": "q51", "query_type": "hybrid_intent", "query": "Creekside Builders limited partnership full recourse construction loan guarantees", "relevant_doc_ids": ["enron_25", "enron_26"]}
+{"query_id": "q52", "query_type": "hybrid_intent", "query": "TDS position manager Sitara physical deals and option gamma grid", "relevant_doc_ids": ["enron_12", "enron_13"]}
+{"query_id": "q53", "query_type": "hybrid_intent", "query": "second check for October payment and faxing original September closing deal", "relevant_doc_ids": ["enron_22"]}
+{"query_id": "q54", "query_type": "hybrid_intent", "query": "west power website login problem and active password request", "relevant_doc_ids": ["enron_17"]}
+{"query_id": "q55", "query_type": "hybrid_intent", "query": "California regulatory issues weekly conference call for gas desk", "relevant_doc_ids": ["enron_39"]}
+{"query_id": "q56", "query_type": "hybrid_intent", "query": "west desk members by category and sparse origination staffing", "relevant_doc_ids": ["enron_14"]}
+{"query_id": "q57", "query_type": "hybrid_intent", "query": "personal tax accountant CPA recommendation from Fletch", "relevant_doc_ids": ["enron_21"]}
+{"query_id": "q58", "query_type": "hybrid_intent", "query": "Kipp Flores architectural construction drawings for twelve apartment buildings", "relevant_doc_ids": ["enron_28"]}
+{"query_id": "q59", "query_type": "hybrid_intent", "query": "Euro and Deutsche Mark foreign currency exchange loss on debt", "relevant_doc_ids": ["doclaynet_04"]}
+{"query_id": "q60", "query_type": "hybrid_intent", "query": "held to maturity federal agency securities and corporate debentures", "relevant_doc_ids": ["doclaynet_11"]}

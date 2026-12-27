@@ -1,0 +1,35 @@
+[build-system]
+requires = ["setuptools>=68.0"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "local-hybrid-file-search"
+version = "0.1.0"
+description = "Local SQLite FTS5 + sqlite-vec + Reciprocal Rank Fusion benchmark on messy office files for Filewell"
+readme = "README.md"
+requires-python = ">=3.11"
+dependencies = [
+    "sqlite-vec>=0.1.6",
+    "fastembed>=0.4.0",
+    "numpy>=2.0.0",
+    "rich>=13.7.0",
+    "PyMuPDF>=1.24.0",
+]
+
+[project.optional-dependencies]
+torch = [
+    "sentence-transformers==6.3.0",
+]
+lancedb = [
+    "lancedb==0.42.1",
+]
+dev = [
+    "pytest>=8.0.0",
+]
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.pytest.ini_options]
+pythonpath = ["src", "."]
+testpaths = ["tests"]

@@ -1,0 +1,253 @@
+{
+  "corpus": {
+    "documents": 52,
+    "enron_emails": 40,
+    "doclaynet_pdfs": 12,
+    "chunks": 152,
+    "queries": 60,
+    "raw_bytes_total": 98718,
+    "clean_bytes_total": 79472,
+    "ingest_ms": 217041.31449991837
+  },
+  "primary_model": "nomic-ai/nomic-embed-text-v1.5",
+  "three_way": [
+    {
+      "mode": "FTS5 BM25 Only",
+      "model_id": "nomic-ai/nomic-embed-text-v1.5",
+      "dim": 768,
+      "vector_type": "float32",
+      "recall_at_5": 1.0,
+      "hit_rate_at_5": 1.0,
+      "mrr_at_10": 0.9888888888888889,
+      "ndcg_at_10": 0.9916666666666667,
+      "mean_ms": 3.3316216664388776,
+      "p50_ms": 2.0084999850951135,
+      "p95_ms": 9.636115084867894,
+      "db_size_kb": 3384.0,
+      "by_query_type": {
+        "exact_lexical": {
+          "recall_at_5": 1.0,
+          "hit_rate_at_5": 1.0,
+          "mrr_at_10": 1.0,
+          "ndcg_at_10": 1.0
+        },
+        "hybrid_intent": {
+          "recall_at_5": 1.0,
+          "hit_rate_at_5": 1.0,
+          "mrr_at_10": 1.0,
+          "ndcg_at_10": 1.0
+        },
+        "vague_semantic": {
+          "recall_at_5": 1.0,
+          "hit_rate_at_5": 1.0,
+          "mrr_at_10": 0.9666666666666667,
+          "ndcg_at_10": 0.975
+        }
+      }
+    },
+    {
+      "mode": "Dense vec0 Only",
+      "model_id": "nomic-ai/nomic-embed-text-v1.5",
+      "dim": 768,
+      "vector_type": "float32",
+      "recall_at_5": 0.9666666666666667,
+      "hit_rate_at_5": 0.9666666666666667,
+      "mrr_at_10": 0.9496031746031746,
+      "ndcg_at_10": 0.9577377181150798,
+      "mean_ms": 145.68993499851786,
+      "p50_ms": 110.99994997493923,
+      "p95_ms": 292.87342008901726,
+      "db_size_kb": 3384.0,
+      "by_query_type": {
+        "exact_lexical": {
+          "recall_at_5": 0.95,
+          "hit_rate_at_5": 0.95,
+          "mrr_at_10": 0.95,
+          "ndcg_at_10": 0.95
+        },
+        "hybrid_intent": {
+          "recall_at_5": 1.0,
+          "hit_rate_at_5": 1.0,
+          "mrr_at_10": 0.9666666666666667,
+          "ndcg_at_10": 0.975
+        },
+        "vague_semantic": {
+          "recall_at_5": 0.95,
+          "hit_rate_at_5": 0.95,
+          "mrr_at_10": 0.9321428571428572,
+          "ndcg_at_10": 0.9482131543452396
+        }
+      }
+    },
+    {
+      "mode": "Hybrid RRF (FTS5 + vec0)",
+      "model_id": "nomic-ai/nomic-embed-text-v1.5",
+      "dim": 768,
+      "vector_type": "float32",
+      "recall_at_5": 1.0,
+      "hit_rate_at_5": 1.0,
+      "mrr_at_10": 0.9783333333333334,
+      "ndcg_at_10": 0.9836297093467666,
+      "mean_ms": 132.63681331882253,
+      "p50_ms": 115.84589997073635,
+      "p95_ms": 272.51697995234275,
+      "db_size_kb": 3384.0,
+      "by_query_type": {
+        "exact_lexical": {
+          "recall_at_5": 1.0,
+          "hit_rate_at_5": 1.0,
+          "mrr_at_10": 0.975,
+          "ndcg_at_10": 0.9815464876785729
+        },
+        "hybrid_intent": {
+          "recall_at_5": 1.0,
+          "hit_rate_at_5": 1.0,
+          "mrr_at_10": 1.0,
+          "ndcg_at_10": 1.0
+        },
+        "vague_semantic": {
+          "recall_at_5": 1.0,
+          "hit_rate_at_5": 1.0,
+          "mrr_at_10": 0.96,
+          "ndcg_at_10": 0.9693426403617271
+        }
+      }
+    }
+  ],
+  "mrl_quantization_sweep": [
+    {
+      "label": "768-d float32 (3,072 B/vec)",
+      "dim": 768,
+      "vector_type": "float32",
+      "dense_recall_at_5": 0.9666666666666667,
+      "dense_mrr_at_10": 0.9496031746031746,
+      "hybrid_recall_at_5": 1.0,
+      "hybrid_mrr_at_10": 0.9783333333333334,
+      "hybrid_ndcg_at_10": 0.9836297093467666,
+      "hybrid_p50_ms": 108.16865006927401,
+      "db_size_kb": 3384.0
+    },
+    {
+      "label": "512-d float32 (2,048 B/vec)",
+      "dim": 512,
+      "vector_type": "float32",
+      "dense_recall_at_5": 0.9666666666666667,
+      "dense_mrr_at_10": 0.9393518518518519,
+      "hybrid_recall_at_5": 0.9833333333333333,
+      "hybrid_mrr_at_10": 0.9857142857142858,
+      "hybrid_ndcg_at_10": 0.9888888888888889,
+      "hybrid_p50_ms": 89.59930000128224,
+      "db_size_kb": 2360.0
+    },
+    {
+      "label": "256-d float32 (1,024 B/vec)",
+      "dim": 256,
+      "vector_type": "float32",
+      "dense_recall_at_5": 0.9833333333333333,
+      "dense_mrr_at_10": 0.9394444444444444,
+      "hybrid_recall_at_5": 0.9833333333333333,
+      "hybrid_mrr_at_10": 0.9857142857142858,
+      "hybrid_ndcg_at_10": 0.9888888888888889,
+      "hybrid_p50_ms": 82.02530001290143,
+      "db_size_kb": 1336.0
+    },
+    {
+      "label": "256-d int8 (256 B/vec)",
+      "dim": 256,
+      "vector_type": "int8",
+      "dense_recall_at_5": 0.9833333333333333,
+      "dense_mrr_at_10": 0.9380555555555555,
+      "hybrid_recall_at_5": 0.9833333333333333,
+      "hybrid_mrr_at_10": 0.9773809523809524,
+      "hybrid_ndcg_at_10": 0.9827377181150798,
+      "hybrid_p50_ms": 83.33714999025688,
+      "db_size_kb": 568.0
+    },
+    {
+      "label": "128-d int8 (128 B/vec)",
+      "dim": 128,
+      "vector_type": "int8",
+      "dense_recall_at_5": 0.95,
+      "dense_mrr_at_10": 0.9040476190476191,
+      "hybrid_recall_at_5": 0.9833333333333333,
+      "hybrid_mrr_at_10": 0.9463888888888888,
+      "hybrid_ndcg_at_10": 0.9552921560884656,
+      "hybrid_p50_ms": 82.60540006449446,
+      "db_size_kb": 440.0
+    }
+  ],
+  "nomic_gotcha_ablation": {
+    "raw_fastembed_768_norm_min": 19.890220642089844,
+    "raw_fastembed_768_norm_mean": 20.805133819580078,
+    "raw_fastembed_768_norm_max": 21.599624633789062,
+    "variants": [
+      {
+        "variant": "Prefixes + L2-Norm (Contract)",
+        "mrl_dim": 256,
+        "use_prefixes": true,
+        "l2_normalized": true,
+        "metric": "dot",
+        "doc_norm_mean": 1.0,
+        "recall_at_5": 0.9833333333333333,
+        "vague_recall_at_5": 0.95,
+        "mrr_at_10": 0.9394444444444444,
+        "ndcg_at_10": 0.9502963760134333
+      },
+      {
+        "variant": "No Prefixes + L2-Norm",
+        "mrl_dim": 256,
+        "use_prefixes": false,
+        "l2_normalized": true,
+        "metric": "dot",
+        "doc_norm_mean": 1.0,
+        "recall_at_5": 0.95,
+        "vague_recall_at_5": 0.9,
+        "mrr_at_10": 0.9309920634920635,
+        "ndcg_at_10": 0.9466022452011197
+      },
+      {
+        "variant": "Prefixes + Unnormalized (L2 Dist)",
+        "mrl_dim": 256,
+        "use_prefixes": true,
+        "l2_normalized": false,
+        "metric": "l2",
+        "doc_norm_mean": 12.402361869812012,
+        "recall_at_5": 0.9666666666666667,
+        "vague_recall_at_5": 0.95,
+        "mrr_at_10": 0.9347222222222222,
+        "ndcg_at_10": 0.9426934385274142
+      },
+      {
+        "variant": "No Prefixes + Unnormalized (L2 Dist)",
+        "mrl_dim": 256,
+        "use_prefixes": false,
+        "l2_normalized": false,
+        "metric": "l2",
+        "doc_norm_mean": 11.821891784667969,
+        "recall_at_5": 0.95,
+        "vague_recall_at_5": 0.9,
+        "mrr_at_10": 0.9194444444444444,
+        "ndcg_at_10": 0.9313321033565642
+      }
+    ]
+  },
+  "model_swap_migration": {
+    "old_model_id": "nomic-ai/nomic-embed-text-v1.5",
+    "new_model_id": "nomic-ai/nomic-embed-text-v1.5",
+    "old_dim": 768,
+    "new_dim": 256,
+    "old_vector_type": "float32",
+    "new_vector_type": "int8",
+    "chunks_reembedded": 152,
+    "schema_recreated": true,
+    "bytes_before": 3465216,
+    "bytes_after": 577536,
+    "elapsed_ms": 60288.53980009444,
+    "size_reduction_pct": 83.33333333333334,
+    "post_dense_recall_at_5": 0.9833333333333333,
+    "post_hybrid_recall_at_5": 0.9833333333333333,
+    "post_hybrid_mrr_at_10": 0.9773809523809524
+  },
+  "extra_models": [],
+  "lancedb_comparison": null
+}
