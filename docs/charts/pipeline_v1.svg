@@ -1,0 +1,59 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="920" height="268" viewBox="0 0 920 268" role="img" aria-label="Local hybrid file search architecture with SQLite FTS5, sqlite-vec, and BM25 cascade gate">
+<rect width="920" height="268" fill="#ffffff"/>
+<text x="24" y="28" font-family="ui-sans-serif, -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="13" font-weight="600" fill="#111827">Architecture</text>
+<text x="114" y="28" font-family="ui-sans-serif, -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="12" fill="#6b7280">Single-file SQLite FTS5 + sqlite-vec with BM25-gated INT8 ONNX cascade</text>
+<line x1="24" y1="40" x2="896" y2="40" stroke="#e5e7eb" stroke-width="1"/>
+<rect x="24" y="64" width="172" height="142" rx="3" fill="#fafafa" stroke="#d1d5db" stroke-width="1"/>
+<text x="36" y="85" font-family="ui-monospace, SFMono-Regular, 'SF Mono', Menlo, Consolas, monospace" font-size="10" fill="#6b7280">01</text>
+<text x="54" y="85" font-family="ui-sans-serif, -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="12" font-weight="600" fill="#111827">Sanitize &amp; Chunk</text>
+<line x1="36" y1="95" x2="184" y2="95" stroke="#e5e7eb" stroke-width="1"/>
+<text x="36" y="114" font-family="ui-sans-serif, -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="11" fill="#4b5563">Strip MIME &amp; footers</text>
+<text x="36" y="132" font-family="ui-sans-serif, -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="11" fill="#4b5563">De-hyphenate wraps</text>
+<text x="36" y="150" font-family="ui-sans-serif, -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="11" fill="#4b5563">Heading-aware splits</text>
+<line x1="36" y1="168" x2="184" y2="168" stroke="#e5e7eb" stroke-width="1"/>
+<text x="36" y="188" font-family="ui-monospace, SFMono-Regular, 'SF Mono', Menlo, Consolas, monospace" font-size="10" fill="#6b7280">52 docs → 154 chunks</text>
+<line x1="199" y1="135" x2="215" y2="135" stroke="#6b7280" stroke-width="1.2"/>
+<polyline points="211,131.5 215,135 211,138.5" fill="none" stroke="#6b7280" stroke-width="1.2"/>
+<rect x="218" y="64" width="186" height="142" rx="3" fill="#fafafa" stroke="#d1d5db" stroke-width="1"/>
+<text x="230" y="85" font-family="ui-monospace, SFMono-Regular, 'SF Mono', Menlo, Consolas, monospace" font-size="10" fill="#6b7280">02</text>
+<text x="248" y="85" font-family="ui-sans-serif, -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="12" font-weight="600" fill="#111827">Single .db Index</text>
+<line x1="230" y1="95" x2="392" y2="95" stroke="#e5e7eb" stroke-width="1"/>
+<text x="230" y="114" font-family="ui-sans-serif, -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="11" fill="#4b5563">SQLite WAL + metadata</text>
+<text x="230" y="132" font-family="ui-sans-serif, -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="11" fill="#4b5563">chunks_fts (FTS5 BM25)</text>
+<text x="230" y="150" font-family="ui-sans-serif, -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="11" fill="#4b5563">chunks_vec (vec0 f32/i8)</text>
+<line x1="230" y1="168" x2="392" y2="168" stroke="#e5e7eb" stroke-width="1"/>
+<text x="230" y="188" font-family="ui-monospace, SFMono-Regular, 'SF Mono', Menlo, Consolas, monospace" font-size="10" fill="#6b7280">BLAKE2b raw vec cache</text>
+<line x1="407" y1="135" x2="423" y2="135" stroke="#6b7280" stroke-width="1.2"/>
+<polyline points="419,131.5 423,135 419,138.5" fill="none" stroke="#6b7280" stroke-width="1.2"/>
+<rect x="426" y="64" width="178" height="142" rx="3" fill="#fafafa" stroke="#d1d5db" stroke-width="1"/>
+<text x="438" y="85" font-family="ui-monospace, SFMono-Regular, 'SF Mono', Menlo, Consolas, monospace" font-size="10" fill="#6b7280">03</text>
+<text x="456" y="85" font-family="ui-sans-serif, -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="12" font-weight="600" fill="#111827">BM25 Cascade Gate</text>
+<line x1="438" y1="95" x2="592" y2="95" stroke="#e5e7eb" stroke-width="1"/>
+<text x="438" y="114" font-family="ui-sans-serif, -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="11" fill="#4b5563">FTS5 runs first (&lt;1 ms)</text>
+<text x="438" y="132" font-family="ui-sans-serif, -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="11" fill="#4b5563">Token coverage &amp; score</text>
+<text x="438" y="150" font-family="ui-sans-serif, -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="11" fill="#4b5563">Top-1 / Top-2 margin</text>
+<line x1="438" y1="168" x2="592" y2="168" stroke="#e5e7eb" stroke-width="1"/>
+<text x="438" y="188" font-family="ui-monospace, SFMono-Regular, 'SF Mono', Menlo, Consolas, monospace" font-size="10" fill="#6b7280">Sibling Jaccard dedup</text>
+<line x1="604" y1="135" x2="622" y2="135" stroke="#6b7280" stroke-width="1.2"/>
+<line x1="622" y1="95" x2="622" y2="177" stroke="#6b7280" stroke-width="1.2"/>
+<line x1="622" y1="95" x2="640" y2="95" stroke="#1d4ed8" stroke-width="1.2"/>
+<polyline points="636,91.5 640,95 636,98.5" fill="none" stroke="#1d4ed8" stroke-width="1.2"/>
+<line x1="622" y1="177" x2="640" y2="177" stroke="#6b7280" stroke-width="1.2"/>
+<polyline points="636,173.5 640,177 636,180.5" fill="none" stroke="#6b7280" stroke-width="1.2"/>
+<rect x="644" y="58" width="252" height="74" rx="3" fill="#fafafa" stroke="#1d4ed8" stroke-width="1"/>
+<text x="656" y="78" font-family="ui-monospace, SFMono-Regular, 'SF Mono', Menlo, Consolas, monospace" font-size="10" fill="#1d4ed8">04A</text>
+<text x="682" y="78" font-family="ui-sans-serif, -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="12" font-weight="600" fill="#111827">Fast Path (Zero Neural)</text>
+<text x="884" y="78" text-anchor="end" font-family="ui-monospace, SFMono-Regular, 'SF Mono', Menlo, Consolas, monospace" font-size="10.5" font-weight="600" fill="#1d4ed8">66.7%</text>
+<line x1="656" y1="86" x2="884" y2="86" stroke="#e5e7eb" stroke-width="1"/>
+<text x="656" y="103" font-family="ui-sans-serif, -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="11" fill="#4b5563">Confident lexical hit returned directly</text>
+<text x="656" y="121" font-family="ui-monospace, SFMono-Regular, 'SF Mono', Menlo, Consolas, monospace" font-size="10" fill="#1d4ed8">live p50 1.86 ms · Recall@5 1.000</text>
+<rect x="644" y="140" width="252" height="74" rx="3" fill="#fafafa" stroke="#d1d5db" stroke-width="1"/>
+<text x="656" y="160" font-family="ui-monospace, SFMono-Regular, 'SF Mono', Menlo, Consolas, monospace" font-size="10" fill="#6b7280">04B</text>
+<text x="682" y="160" font-family="ui-sans-serif, -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="12" font-weight="600" fill="#111827">INT8 ONNX + vec0 + RRF</text>
+<text x="884" y="160" text-anchor="end" font-family="ui-monospace, SFMono-Regular, 'SF Mono', Menlo, Consolas, monospace" font-size="10.5" fill="#6b7280">33.3%</text>
+<line x1="656" y1="168" x2="884" y2="168" stroke="#e5e7eb" stroke-width="1"/>
+<text x="656" y="185" font-family="ui-sans-serif, -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="11" fill="#4b5563">nomic-v1.5-Q (4C) → L2-norm → MRL</text>
+<text x="656" y="203" font-family="ui-monospace, SFMono-Regular, 'SF Mono', Menlo, Consolas, monospace" font-size="10" fill="#6b7280">RRF k=60 fusion · cold p50 26.6 ms</text>
+<line x1="24" y1="232" x2="896" y2="232" stroke="#e5e7eb" stroke-width="1"/>
+<text x="24" y="252" font-family="ui-monospace, SFMono-Regular, 'SF Mono', Menlo, Consolas, monospace" font-size="10.5" fill="#6b7280">contracts/schema.sql (FTS5 + vec0 DDL) · contracts/rrf_config.json (gate + prefixes) · contracts/eval_queries.jsonl (60 queries)</text>
+</svg>

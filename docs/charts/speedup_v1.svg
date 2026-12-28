@@ -1,0 +1,51 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="920" height="316" viewBox="0 0 920 316" role="img" aria-label="CPU query latency and end-to-end speedup before vs after optimization">
+<rect width="920" height="316" fill="#ffffff"/>
+<text x="24" y="28" font-family="ui-sans-serif, -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="13" font-weight="600" fill="#111827">CPU latency &amp; optimization speedup</text>
+<text x="896" y="28" text-anchor="end" font-family="ui-monospace, SFMono-Regular, 'SF Mono', Menlo, Consolas, monospace" font-size="10.5" fill="#6b7280">Intel i5-1155G7 (4C/8T) · nomic-embed-text-v1.5-Q</text>
+<line x1="24" y1="40" x2="896" y2="40" stroke="#e5e7eb" stroke-width="1"/>
+<text x="24" y="60" font-family="ui-sans-serif, -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="11" font-weight="600" fill="#4b5563">Query p50 latency (ms, lower is faster)</text>
+<text x="802" y="60" text-anchor="end" font-family="ui-monospace, SFMono-Regular, 'SF Mono', Menlo, Consolas, monospace" font-size="10" fill="#6b7280">p50</text>
+<text x="896" y="60" text-anchor="end" font-family="ui-monospace, SFMono-Regular, 'SF Mono', Menlo, Consolas, monospace" font-size="10" fill="#6b7280">vs. baseline</text>
+<line x1="250" y1="70" x2="250" y2="194" stroke="#d1d5db" stroke-width="1"/>
+<line x1="365" y1="70" x2="365" y2="194" stroke="#e5e7eb" stroke-width="1"/>
+<line x1="480" y1="70" x2="480" y2="194" stroke="#e5e7eb" stroke-width="1"/>
+<line x1="595" y1="70" x2="595" y2="194" stroke="#e5e7eb" stroke-width="1"/>
+<line x1="710" y1="70" x2="710" y2="194" stroke="#e5e7eb" stroke-width="1"/>
+<text x="250" y="210" text-anchor="middle" font-family="ui-monospace, SFMono-Regular, 'SF Mono', Menlo, Consolas, monospace" font-size="10" fill="#6b7280">0</text>
+<text x="365" y="210" text-anchor="middle" font-family="ui-monospace, SFMono-Regular, 'SF Mono', Menlo, Consolas, monospace" font-size="10" fill="#6b7280">30</text>
+<text x="480" y="210" text-anchor="middle" font-family="ui-monospace, SFMono-Regular, 'SF Mono', Menlo, Consolas, monospace" font-size="10" fill="#6b7280">60</text>
+<text x="595" y="210" text-anchor="middle" font-family="ui-monospace, SFMono-Regular, 'SF Mono', Menlo, Consolas, monospace" font-size="10" fill="#6b7280">90</text>
+<text x="710" y="210" text-anchor="middle" font-family="ui-monospace, SFMono-Regular, 'SF Mono', Menlo, Consolas, monospace" font-size="10" fill="#6b7280">120 ms</text>
+<text x="238" y="90" text-anchor="end" font-family="ui-sans-serif, -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="11.5" fill="#111827">Baseline Hybrid (FP32, 8T)</text>
+<rect x="250" y="79" width="444.1" height="14" fill="#9ca3af"/>
+<text x="802" y="90" text-anchor="end" font-family="ui-monospace, SFMono-Regular, 'SF Mono', Menlo, Consolas, monospace" font-size="11" fill="#4b5563">115.85 ms</text>
+<text x="896" y="90" text-anchor="end" font-family="ui-monospace, SFMono-Regular, 'SF Mono', Menlo, Consolas, monospace" font-size="10.5" fill="#6b7280">1.0x base</text>
+<text x="238" y="121" text-anchor="end" font-family="ui-sans-serif, -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="11.5" fill="#111827">Cold Semantic Fallback (INT8, 4C)</text>
+<rect x="250" y="110" width="102.1" height="14" fill="#4b5563"/>
+<text x="802" y="121" text-anchor="end" font-family="ui-monospace, SFMono-Regular, 'SF Mono', Menlo, Consolas, monospace" font-size="11" fill="#111827">26.64 ms</text>
+<text x="896" y="121" text-anchor="end" font-family="ui-monospace, SFMono-Regular, 'SF Mono', Menlo, Consolas, monospace" font-size="10.5" font-weight="600" fill="#111827">4.3x faster</text>
+<text x="238" y="152" text-anchor="end" font-family="ui-sans-serif, -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="11.5" font-weight="600" fill="#111827">Cascaded Hybrid RRF (Live Gate)</text>
+<rect x="250" y="141" width="7.1" height="14" fill="#1d4ed8"/>
+<text x="802" y="152" text-anchor="end" font-family="ui-monospace, SFMono-Regular, 'SF Mono', Menlo, Consolas, monospace" font-size="11" font-weight="600" fill="#1d4ed8">1.86 ms</text>
+<text x="896" y="152" text-anchor="end" font-family="ui-monospace, SFMono-Regular, 'SF Mono', Menlo, Consolas, monospace" font-size="10.5" font-weight="600" fill="#1d4ed8">62.3x faster</text>
+<text x="238" y="183" text-anchor="end" font-family="ui-sans-serif, -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="11.5" fill="#111827">FTS5 BM25 Only</text>
+<rect x="250" y="172" width="3.7" height="14" fill="#111827"/>
+<text x="802" y="183" text-anchor="end" font-family="ui-monospace, SFMono-Regular, 'SF Mono', Menlo, Consolas, monospace" font-size="11" fill="#4b5563">0.97 ms</text>
+<text x="896" y="183" text-anchor="end" font-family="ui-monospace, SFMono-Regular, 'SF Mono', Menlo, Consolas, monospace" font-size="10.5" fill="#6b7280">lexical only</text>
+<line x1="24" y1="224" x2="896" y2="224" stroke="#e5e7eb" stroke-width="1"/>
+<rect x="24" y="236" width="280" height="64" rx="3" fill="#fafafa" stroke="#d1d5db" stroke-width="1"/>
+<text x="36" y="255" font-family="ui-sans-serif, -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="11" fill="#6b7280">Full eval suite (warm cache)</text>
+<text x="36" y="274" font-family="ui-monospace, SFMono-Regular, 'SF Mono', Menlo, Consolas, monospace" font-size="11.5" fill="#111827">975.0 s → 7.89 s</text>
+<text x="292" y="274" text-anchor="end" font-family="ui-monospace, SFMono-Regular, 'SF Mono', Menlo, Consolas, monospace" font-size="12" font-weight="600" fill="#1d4ed8">123.6x</text>
+<text x="36" y="290" font-family="ui-monospace, SFMono-Regular, 'SF Mono', Menlo, Consolas, monospace" font-size="9.5" fill="#6b7280">cold --no-cache: ~77 s</text>
+<rect x="320" y="236" width="280" height="64" rx="3" fill="#fafafa" stroke="#d1d5db" stroke-width="1"/>
+<text x="332" y="255" font-family="ui-sans-serif, -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="11" fill="#6b7280">Incremental ingest (154 chunks)</text>
+<text x="332" y="274" font-family="ui-monospace, SFMono-Regular, 'SF Mono', Menlo, Consolas, monospace" font-size="11.5" fill="#111827">217.0 s → 55.1 ms</text>
+<text x="588" y="274" text-anchor="end" font-family="ui-monospace, SFMono-Regular, 'SF Mono', Menlo, Consolas, monospace" font-size="12" font-weight="600" fill="#1d4ed8">3,940x</text>
+<text x="332" y="290" font-family="ui-monospace, SFMono-Regular, 'SF Mono', Menlo, Consolas, monospace" font-size="9.5" fill="#6b7280">BLAKE2b cache + executemany</text>
+<rect x="616" y="236" width="280" height="64" rx="3" fill="#fafafa" stroke="#d1d5db" stroke-width="1"/>
+<text x="628" y="255" font-family="ui-sans-serif, -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="11" fill="#6b7280">MRL migration (768 f32 → 256 i8)</text>
+<text x="628" y="274" font-family="ui-monospace, SFMono-Regular, 'SF Mono', Menlo, Consolas, monospace" font-size="11.5" fill="#111827">60.3 s → 19.9 ms</text>
+<text x="884" y="274" text-anchor="end" font-family="ui-monospace, SFMono-Regular, 'SF Mono', Menlo, Consolas, monospace" font-size="12" font-weight="600" fill="#1d4ed8">3,027x</text>
+<text x="628" y="290" font-family="ui-monospace, SFMono-Regular, 'SF Mono', Menlo, Consolas, monospace" font-size="9.5" fill="#6b7280">-83.3% disk · Recall@5 1.000</text>
+</svg>
