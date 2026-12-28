@@ -42,7 +42,8 @@ MIME_HEADER_RE = re.compile(
     r"received|dkim-signature):[ \t]*.*$"
 )
 FORWARD_DIVIDER_RE = re.compile(
-    r"(?i)^[ \t]*(?:-{2,}[ \t]*forwarded by.*|-{2,}[ \t]*original message[ \t]*-{2,}|"
+    r"(?i)^[ \t]*(?:-{2,}[ \t]*forwarded by.*|\d{1,2}:\d{2}(?::\d{2})?[ \t]*(?:am|pm)?[ \t]*-{3,}|"
+    r"-{2,}[ \t]*original message[ \t]*-{2,}|"
     r"begin forwarded message:|on[ \t]+.+wrote:)[ \t]*$"
 )
 INLINE_ENVELOPE_RE = re.compile(
@@ -52,7 +53,7 @@ INLINE_ENVELOPE_RE = re.compile(
     re.IGNORECASE,
 )
 SENDER_TIMESTAMP_RE = re.compile(
-    r"^[ \t]*\"?[^\"\n]{2,60}\"?[ \t]+on[ \t]+\d{1,2}/\d{1,2}/\d{2,4}[ \t]+\d{1,2}:\d{2}(?::\d{2})?[ \t]*(?:AM|PM)?[ \t]*$",
+    r"^[ \t]*.{2,100}[ \t]+on[ \t]+\d{1,2}/\d{1,2}/\d{2,4}[ \t]+\d{1,2}:\d{2}(?::\d{2})?[ \t]*(?:AM|PM)?[ \t]*$",
     re.IGNORECASE,
 )
 QUOTE_LINE_RE = re.compile(r"^[ \t]*>+[ \t]?(.*)$")
@@ -231,7 +232,8 @@ def strip_email_noise(text: str, *, truncate_replies: bool = False) -> str:
             continue
 
         unquoted_lines.append(line)
-        if len(line.strip()) >= 12:
+        alpha_count = sum(1 for ch in line if ch.isalpha())
+        if alpha_count >= 20:
             has_substantive_unquoted = True
 
     if has_substantive_unquoted:

@@ -33,9 +33,12 @@ def test_sanitize_preserves_pure_forwarded_quoted_email_body() -> None:
         "Message-ID: <999.JavaMail.evans@thyme>\n"
         "Mime-Version: 1.0\n"
         "Subject: FW: microturbine gas terms\n\n"
-        "---------------------- Forwarded by Phillip K Allen/HOU/ECT on 10/16/2000 ---------------------------\n"
+        "---------------------- Forwarded by Phillip K Allen/HOU/ECT on 10/16/2000 \n"
+        "01:42 PM ---------------------------\n"
+        "\"Buckner, Buck\" <buck.buckner@honeywell.com> on 10/12/2000 01:12:21 PM\n"
         "To: Pallen@Enron.com\n"
         "Subject: FW: microturbine gas terms\n\n"
+        "Phillip,\n\n"
         "> Parallon 75 microturbine power generation proposal for San Diego stores.\n"
         "> Gas requirement is 227 to 302 MMcf per year.\n"
     )
@@ -44,6 +47,7 @@ def test_sanitize_preserves_pure_forwarded_quoted_email_body() -> None:
     assert "227 to 302 MMcf" in cleaned
     assert "Message-ID" not in cleaned
     assert "Forwarded by Phillip" not in cleaned
+    assert "01:42 PM" not in cleaned
 
 
 def test_heading_aware_chunking_tracks_hierarchy_and_overlap() -> None:

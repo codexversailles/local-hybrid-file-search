@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
+import json
 from pathlib import Path
 import re
 import sqlite3
@@ -15,6 +16,9 @@ from file_search.rrf import FusedHit, RankedHit, RRFConfig, reciprocal_rank_fusi
 
 DEFAULT_SCHEMA_PATH = (
     Path(__file__).resolve().parents[2] / "contracts" / "schema.sql"
+)
+DEFAULT_CONFIG_PATH = (
+    Path(__file__).resolve().parents[2] / "contracts" / "rrf_config.json"
 )
 
 FTS_TOKEN_RE = re.compile(r"[A-Za-z0-9]+")
@@ -74,6 +78,60 @@ FTS_STOPWORDS = frozenset(
 
 
 @dataclass(frozen=True)
+class CascadeGateConfig:
+    enabled: bool = True
+    min_token_coverage: float = 0.65
+    min_bm25_score: float = 14.0
+    min_distinct_margin: float = 1.35
+    dominant_min_coverage: float = 0.45
+    dominant_min_bm25_score: float = 14.0
+    dominant_min_margin: float = 2.25
+    identifier_min_coverage: float = 0.50
+    identifier_min_bm25_score: float = 10.0
+    duplicate_prefix_chars: int = 160
+    duplicate_jaccard_threshold: float = 0.70
+
+    @classmethod
+    def from_json(
+        cls, path: Path | str = DEFAULT_CONFIG_PATH
+    ) -> CascadeGateConfig:
+        payload = json.loads(Path(path).read_text(encoding="utf-8"))
+        gate = payload.get("cascade_gate", {})
+        return cls(
+            enabled=bool(gate.get("enabled", True)),
+            min_token_coverage=float(gate.get("min_token_coverage", 0.65)),
+            min_bm25_score=float(gate.get("min_bm25_score", 14.0)),
+            min_distinct_margin=float(gate.get("min_distinct_margin", 1.35)),
+            dominant_min_coverage=float(gate.get("dominant_min_coverage", 0.45)),
+            dominant_min_bm25_score=float(
+                gate.get("dominant_min_bm25_score", 14.0)
+            ),
+            dominant_min_margin=float(gate.get("dominant_min_margin", 2.25)),
+            identifier_min_coverage=float(
+                gate.get("identifier_min_coverage", 0.50)
+            ),
+            identifier_min_bm25_score=float(
+                gate.get("identifier_min_bm25_score", 10.0)
+            ),
+            duplicate_prefix_chars=int(gate.get("duplicate_prefix_chars", 160)),
+            duplicate_jaccard_threshold=float(
+                gate.get("duplicate_jaccard_threshold", 0.70)
+            ),
+        )
+
+
+@dataclass(frozen=True)
+class CascadedSearchResult:
+    hits: list[FusedHit]
+    fast_path_used: bool
+    fts_ms: float
+    dense_ms: float
+    total_ms: float
+    gate_coverage: float
+    gate_margin: float
+
+
+@dataclass(frozen=True)
 class MigrationReport:
     old_model_id: str
     new_model_id: str
@@ -88,10 +146,10 @@ class MigrationReport:
     elapsed_ms: float
 
 
-def build_fts5_query(raw_query: str) -> str:
+def extract_query_tokens(raw_query: str) -> list[str]:
     raw_tokens = FTS_TOKEN_RE.findall(raw_query)
     if not raw_tokens:
-        return ""
+        return []
     filtered = [
         tok
         for tok in raw_tokens
@@ -105,8 +163,15 @@ def build_fts5_query(raw_query: str) -> str:
         key = tok.casefold()
         if key not in seen:
             seen.add(key)
-            unique_tokens.append(f'"{tok}"')
-    return " OR ".join(unique_tokens)
+            unique_tokens.append(tok)
+    return unique_tokens
+
+
+def build_fts5_query(raw_query: str) -> str:
+    tokens = extract_query_tokens(raw_query)
+    if not tokens:
+        return ""
+    return " OR ".join(f'"{tok}"' for tok in tokens)
 
 
 def vec0_column_ddl(vector_type: VectorType, dim: int) -> str:
@@ -122,6 +187,88 @@ def _serialize_vector(vector: np.ndarray, vector_type: VectorType) -> bytes:
     return np.ascontiguousarray(vector, dtype=np.float32).tobytes()
 
 
+def _dedupe_hits_by_doc(hits: list[RankedHit]) -> list[RankedHit]:
+    seen: set[str] = set()
+    out: list[RankedHit] = []
+    for hit in hits:
+        if hit.doc_id in seen:
+            continue
+        seen.add(hit.doc_id)
+        out.append(hit)
+    return out
+
+
+def _evaluate_bm25_gate(
+    query: str,
+    fts_doc_hits: list[RankedHit],
+    gate_cfg: CascadeGateConfig,
+) -> tuple[bool, float, float]:
+    if not gate_cfg.enabled or not fts_doc_hits:
+        return False, 0.0, 0.0
+
+    query_tokens = extract_query_tokens(query)
+    if not query_tokens:
+        return False, 0.0, 0.0
+
+    top1 = fts_doc_hits[0]
+    haystack = f"{top1.title} {top1.heading_path} {top1.text}"
+    hay_tokens = {tok.casefold() for tok in FTS_TOKEN_RE.findall(haystack)}
+
+    matched = [tok for tok in query_tokens if tok.casefold() in hay_tokens]
+    coverage = len(matched) / len(query_tokens)
+    has_identifier = any(
+        any(ch.isdigit() for ch in tok) or (len(tok) >= 3 and tok.isupper())
+        for tok in matched
+    )
+
+    prefix_n = gate_cfg.duplicate_prefix_chars
+    top1_sig = " ".join(top1.text.split())[:prefix_n].casefold()
+    top1_words = {tok.casefold() for tok in FTS_TOKEN_RE.findall(top1.text)}
+    top2_distinct: RankedHit | None = None
+    for candidate in fts_doc_hits[1:]:
+        cand_sig = " ".join(candidate.text.split())[:prefix_n].casefold()
+        if cand_sig == top1_sig:
+            continue
+        cand_words = {tok.casefold() for tok in FTS_TOKEN_RE.findall(candidate.text)}
+        union_size = len(top1_words | cand_words)
+        jaccard = (len(top1_words & cand_words) / union_size) if union_size > 0 else 0.0
+        if jaccard >= gate_cfg.duplicate_jaccard_threshold:
+            continue
+        top2_distinct = candidate
+        break
+
+    margin = (
+        top1.score / max(top2_distinct.score, 1e-6)
+        if top2_distinct is not None
+        else 999.0
+    )
+
+    exact_all_tokens_ok = (
+        len(query_tokens) >= 2
+        and coverage >= 0.999
+        and margin >= gate_cfg.min_distinct_margin
+    )
+    standard_ok = (
+        coverage >= gate_cfg.min_token_coverage
+        and top1.score >= gate_cfg.min_bm25_score
+        and margin >= gate_cfg.min_distinct_margin
+    )
+    dominant_margin_ok = (
+        coverage >= gate_cfg.dominant_min_coverage
+        and top1.score >= gate_cfg.dominant_min_bm25_score
+        and margin >= gate_cfg.dominant_min_margin
+    )
+    identifier_ok = (
+        has_identifier
+        and coverage >= gate_cfg.identifier_min_coverage
+        and top1.score >= gate_cfg.identifier_min_bm25_score
+        and margin >= gate_cfg.min_distinct_margin
+    )
+    return (
+        exact_all_tokens_ok or standard_ok or dominant_margin_ok or identifier_ok
+    ), coverage, margin
+
+
 class HybridSQLiteIndex:
     def __init__(
         self,
@@ -129,7 +276,7 @@ class HybridSQLiteIndex:
         *,
         dim: int = 768,
         vector_type: VectorType = "float32",
-        model_id: str = "nomic-ai/nomic-embed-text-v1.5",
+        model_id: str = "nomic-ai/nomic-embed-text-v1.5-Q",
         l2_normalized: bool = True,
         schema_path: Path | str = DEFAULT_SCHEMA_PATH,
     ) -> None:
@@ -145,6 +292,7 @@ class HybridSQLiteIndex:
         self.conn.execute("PRAGMA journal_mode=WAL;")
         self.conn.execute("PRAGMA synchronous=NORMAL;")
         self.conn.execute("PRAGMA foreign_keys=ON;")
+        self.conn.execute("PRAGMA temp_store=MEMORY;")
 
         self._schema_path = Path(schema_path)
         self._dim = int(dim)
@@ -233,6 +381,76 @@ class HybridSQLiteIndex:
     def _vec_sql_fn(self) -> str:
         return "vec_int8" if self._vector_type == "int8" else "vec_f32"
 
+    def add_documents_and_chunks_precomputed(
+        self,
+        documents: list[SanitizedDocument],
+        chunks: list[DocumentChunk],
+        vectors: np.ndarray,
+    ) -> int:
+        if not documents and not chunks:
+            return 0
+        if len(chunks) != vectors.shape[0]:
+            raise RuntimeError("Mismatch between chunk count and encoded vector rows")
+        if vectors.shape[1] != self._dim:
+            raise ValueError(
+                f"Precomputed vector dim {vectors.shape[1]} != index dim {self._dim}"
+            )
+
+        vec_fn = self._vec_sql_fn()
+        with self.conn:
+            if documents:
+                self.conn.executemany(
+                    "INSERT OR REPLACE INTO documents("
+                    "doc_id, source, title, category, raw_bytes, clean_bytes"
+                    ") VALUES (?, ?, ?, ?, ?, ?)",
+                    [
+                        (
+                            d.doc_id,
+                            d.source,
+                            d.title,
+                            d.category,
+                            d.raw_bytes,
+                            d.clean_bytes,
+                        )
+                        for d in documents
+                    ],
+                )
+            if chunks:
+                max_row = self.conn.execute(
+                    "SELECT COALESCE(MAX(chunk_id), 0) AS max_id FROM chunks"
+                ).fetchone()
+                start_id = int(max_row["max_id"]) + 1 if max_row is not None else 1
+                chunk_rows = [
+                    (
+                        start_id + idx,
+                        chunk.doc_id,
+                        chunk.chunk_index,
+                        chunk.title,
+                        chunk.heading_path,
+                        chunk.text,
+                        chunk.token_estimate,
+                    )
+                    for idx, chunk in enumerate(chunks)
+                ]
+                vec_rows = [
+                    (
+                        start_id + idx,
+                        _serialize_vector(vectors[idx], self._vector_type),
+                    )
+                    for idx in range(len(chunks))
+                ]
+                self.conn.executemany(
+                    "INSERT INTO chunks("
+                    "chunk_id, doc_id, chunk_index, title, heading_path, text, token_estimate"
+                    ") VALUES (?, ?, ?, ?, ?, ?, ?)",
+                    chunk_rows,
+                )
+                self.conn.executemany(
+                    f"INSERT INTO chunks_vec(chunk_id, embedding) VALUES (?, {vec_fn}(?))",
+                    vec_rows,
+                )
+        return len(chunks)
+
     def add_documents_and_chunks(
         self,
         documents: list[SanitizedDocument],
@@ -242,7 +460,6 @@ class HybridSQLiteIndex:
         self.assert_compatible(embedder)
         if not documents and not chunks:
             return 0
-
         passages = [
             compose_chunk_passage(
                 c.text,
@@ -253,48 +470,7 @@ class HybridSQLiteIndex:
         ]
         titles = [c.title for c in chunks]
         vectors = embedder.encode_documents(passages, titles=titles)
-        if len(chunks) != vectors.shape[0]:
-            raise RuntimeError("Mismatch between chunk count and encoded vector rows")
-
-        vec_fn = self._vec_sql_fn()
-        with self.conn:
-            self.conn.executemany(
-                "INSERT OR REPLACE INTO documents("
-                "doc_id, source, title, category, raw_bytes, clean_bytes"
-                ") VALUES (?, ?, ?, ?, ?, ?)",
-                [
-                    (
-                        d.doc_id,
-                        d.source,
-                        d.title,
-                        d.category,
-                        d.raw_bytes,
-                        d.clean_bytes,
-                    )
-                    for d in documents
-                ],
-            )
-            for chunk, vec in zip(chunks, vectors):
-                cur = self.conn.execute(
-                    "INSERT INTO chunks("
-                    "doc_id, chunk_index, title, heading_path, text, token_estimate"
-                    ") VALUES (?, ?, ?, ?, ?, ?)",
-                    (
-                        chunk.doc_id,
-                        chunk.chunk_index,
-                        chunk.title,
-                        chunk.heading_path,
-                        chunk.text,
-                        chunk.token_estimate,
-                    ),
-                )
-                chunk_id = int(cur.lastrowid)
-                blob = _serialize_vector(vec, self._vector_type)
-                self.conn.execute(
-                    f"INSERT INTO chunks_vec(chunk_id, embedding) VALUES (?, {vec_fn}(?))",
-                    (chunk_id, blob),
-                )
-        return len(chunks)
+        return self.add_documents_and_chunks_precomputed(documents, chunks, vectors)
 
     def count_documents(self) -> int:
         row = self.conn.execute("SELECT COUNT(*) AS cnt FROM documents").fetchone()
@@ -408,6 +584,77 @@ class HybridSQLiteIndex:
             vec_hits,
             config=cfg,
             top_k=top_k if top_k is not None else cfg.top_k,
+        )
+
+    def search_hybrid_cascaded(
+        self,
+        query: str,
+        embedder: Embedder,
+        *,
+        rrf_config: RRFConfig | None = None,
+        gate_config: CascadeGateConfig | None = None,
+        top_k: int | None = None,
+    ) -> CascadedSearchResult:
+        t_start = time.perf_counter()
+        cfg = rrf_config or RRFConfig()
+        gate_cfg = gate_config or CascadeGateConfig()
+        limit = top_k if top_k is not None else cfg.top_k
+        pool_k = max(cfg.candidate_pool_k, limit)
+
+        t_fts0 = time.perf_counter()
+        fts_hits = self.search_fts(query, top_k=pool_k)
+        fts_ms = (time.perf_counter() - t_fts0) * 1000.0
+
+        fts_docs = _dedupe_hits_by_doc(fts_hits)
+        fast_ok, coverage, margin = _evaluate_bm25_gate(query, fts_docs, gate_cfg)
+        if fast_ok:
+            short_hits = [
+                FusedHit(
+                    chunk_id=hit.chunk_id,
+                    doc_id=hit.doc_id,
+                    rrf_score=cfg.fts_weight / (cfg.k + rank_idx),
+                    rank=rank_idx,
+                    fts_rank=rank_idx,
+                    vec_rank=None,
+                    fts_score=hit.score,
+                    vec_score=None,
+                    title=hit.title,
+                    heading_path=hit.heading_path,
+                    text=hit.text,
+                )
+                for rank_idx, hit in enumerate(fts_docs[:limit], start=1)
+            ]
+            total_ms = (time.perf_counter() - t_start) * 1000.0
+            return CascadedSearchResult(
+                hits=short_hits,
+                fast_path_used=True,
+                fts_ms=fts_ms,
+                dense_ms=0.0,
+                total_ms=total_ms,
+                gate_coverage=coverage,
+                gate_margin=margin,
+            )
+
+        t_dense0 = time.perf_counter()
+        q_vec = embedder.encode_queries([query])[0]
+        vec_hits = self.search_dense(q_vec, top_k=pool_k)
+        dense_ms = (time.perf_counter() - t_dense0) * 1000.0
+
+        fused = reciprocal_rank_fusion(
+            fts_hits,
+            vec_hits,
+            config=cfg,
+            top_k=limit,
+        )
+        total_ms = (time.perf_counter() - t_start) * 1000.0
+        return CascadedSearchResult(
+            hits=fused,
+            fast_path_used=False,
+            fts_ms=fts_ms,
+            dense_ms=dense_ms,
+            total_ms=total_ms,
+            gate_coverage=coverage,
+            gate_margin=margin,
         )
 
     def migrate_embedder(self, new_embedder: Embedder) -> MigrationReport:

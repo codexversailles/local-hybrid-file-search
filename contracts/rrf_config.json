@@ -1,6 +1,6 @@
 {
-  "schema_version": "1.0.0",
-  "target_pipeline": "filewell-rust-hybrid-search",
+  "schema_version": "1.1.0",
+  "target_pipeline": "local-hybrid-file-search",
   "rust_stack": {
     "sqlite_crate": "rusqlite",
     "vector_extension": "sqlite-vec",
@@ -19,6 +19,19 @@
     "candidate_pool_k": 30,
     "top_k": 10,
     "deduplicate_by_doc": true
+  },
+  "cascade_gate": {
+    "enabled": true,
+    "min_token_coverage": 0.65,
+    "min_bm25_score": 14.0,
+    "min_distinct_margin": 1.35,
+    "dominant_min_coverage": 0.45,
+    "dominant_min_bm25_score": 14.0,
+    "dominant_min_margin": 2.25,
+    "identifier_min_coverage": 0.5,
+    "identifier_min_bm25_score": 10.0,
+    "duplicate_prefix_chars": 160,
+    "duplicate_jaccard_threshold": 0.7
   },
   "fts5": {
     "bm25_weights": {
@@ -61,7 +74,7 @@
       "well"
     ],
     "drop_header_line_pattern": "(?i)^(?:message-id|mime-version|content-type|content-transfer-encoding|x-from|x-to|x-cc|x-bcc|x-folder|x-origin|x-filename|return-path|received|dkim-signature):[ \\t]*.*$",
-    "forwarded_Envelope_line_pattern": "(?i)^[ \\t]*(?:-{2,}[ \\t]*forwarded by.*|-{2,}[ \\t]*original message[ \\t]*-{2,}|begin forwarded message:|to:|cc:|bcc:|from:|sent:|date:|please respond to.*)$",
+    "forwarded_envelope_line_pattern": "(?i)^[ \\t]*(?:-{2,}[ \\t]*forwarded by.*|-{2,}[ \\t]*original message[ \\t]*-{2,}|begin forwarded message:|to:|cc:|bcc:|from:|sent:|date:|please respond to.*)$",
     "truncate_thread_marker_patterns": [
       "(?i)^[ \\t]*-{2,}[ \\t]*original message[ \\t]*-{2,}[ \\t]*$",
       "(?i)^[ \\t]*-{5,}[ \\t]*forwarded by[ \\t]+.*$",
@@ -70,6 +83,18 @@
     ]
   },
   "models": {
+    "nomic-ai/nomic-embed-text-v1.5-Q": {
+      "runner": "fastembed",
+      "doc_prefix": "search_document: ",
+      "query_prefix": "search_query: ",
+      "native_dim": 768,
+      "mrl_dims": [768, 512, 256, 128],
+      "max_context_tokens": 8192,
+      "fastembed_returns_unnormalized": true,
+      "apply_mrl_layer_norm": false,
+      "force_l2_norm": true,
+      "quantized_onnx": true
+    },
     "nomic-ai/nomic-embed-text-v1.5": {
       "runner": "fastembed",
       "doc_prefix": "search_document: ",
@@ -79,7 +104,8 @@
       "max_context_tokens": 8192,
       "fastembed_returns_unnormalized": true,
       "apply_mrl_layer_norm": false,
-      "force_l2_norm": true
+      "force_l2_norm": true,
+      "quantized_onnx": false
     },
     "BAAI/bge-m3": {
       "runner": "fastembed",

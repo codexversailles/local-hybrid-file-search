@@ -12,8 +12,8 @@ import time
 from typing import Any
 import urllib.request
 
-import fitz
 import numpy as np
+import pymupdf
 from rich.console import Console
 from rich.table import Table
 
@@ -26,15 +26,24 @@ from file_search.chunker import (
 )
 from file_search.embedders import (
     Embedder,
+    EmbeddingCache,
+    FastEmbedAdapter,
     VectorType,
     build_embedder,
     compose_chunk_passage,
+    detect_physical_cores,
+    postprocess_embeddings,
 )
-from file_search.index_sqlite import HybridSQLiteIndex, LanceDBComparisonIndex
+from file_search.index_sqlite import (
+    CascadeGateConfig,
+    HybridSQLiteIndex,
+    LanceDBComparisonIndex,
+)
 from file_search.rrf import RRFConfig
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
 LOCAL_CACHE_DIR = REPO_ROOT / ".cache" / "hf_slices"
+RAW_EMBEDDING_CACHE_PATH = REPO_ROOT / ".cache" / "raw_embeddings.sqlite"
 SIBLING_REPO2_CACHE = (
     REPO_ROOT.parent / "doc-context-tax-debugger" / ".cache" / "hf_slices"
 )
@@ -66,6 +75,7 @@ class ModeMetrics:
     p50_ms: float
     p95_ms: float
     db_size_kb: float
+    fast_path_pct: float
     by_query_type: dict[str, dict[str, float]]
 
 
@@ -201,7 +211,7 @@ def _extract_pdf_pages(pdf_path: Path, fallback_text: str) -> list[str]:
     if not pdf_path.exists():
         return [fallback_text]
     pages: list[str] = []
-    with fitz.open(str(pdf_path)) as doc:
+    with pymupdf.open(str(pdf_path)) as doc:
         for page in doc:
             pages.append(page.get_text("text"))
     joined = "\n".join(p.strip() for p in pages if p.strip())
@@ -355,22 +365,70 @@ def _percentile(sorted_vals: list[float], pct: float) -> float:
     return sorted_vals[lo] * (1.0 - weight) + sorted_vals[hi] * weight
 
 
-def evaluate_index_three_way(
+def _summarize_mode(
+    mode_name: str,
+    model_id: str,
+    dim: int,
+    vector_type: str,
+    db_kb: float,
+    rows: list[tuple[str, float, float, float, float, float]],
+    *,
+    fast_path_pct: float = 0.0,
+) -> ModeMetrics:
+    latencies = sorted(r[5] for r in rows)
+    by_type: dict[str, dict[str, float]] = {}
+    for qtype in sorted({r[0] for r in rows}):
+        sub = [r for r in rows if r[0] == qtype]
+        by_type[qtype] = {
+            "recall_at_5": statistics.mean(r[1] for r in sub),
+            "hit_rate_at_5": statistics.mean(r[2] for r in sub),
+            "mrr_at_10": statistics.mean(r[3] for r in sub),
+            "ndcg_at_10": statistics.mean(r[4] for r in sub),
+        }
+    return ModeMetrics(
+        mode=mode_name,
+        model_id=model_id,
+        dim=dim,
+        vector_type=vector_type,
+        recall_at_5=statistics.mean(r[1] for r in rows),
+        hit_rate_at_5=statistics.mean(r[2] for r in rows),
+        mrr_at_10=statistics.mean(r[3] for r in rows),
+        ndcg_at_10=statistics.mean(r[4] for r in rows),
+        mean_ms=statistics.mean(latencies),
+        p50_ms=_percentile(latencies, 0.50),
+        p95_ms=_percentile(latencies, 0.95),
+        db_size_kb=db_kb,
+        fast_path_pct=fast_path_pct,
+        by_query_type=by_type,
+    )
+
+
+def evaluate_index_four_way(
     index: HybridSQLiteIndex,
     embedder: Embedder,
     queries: list[EvalQuery],
     rrf_cfg: RRFConfig,
+    gate_cfg: CascadeGateConfig,
+    *,
+    live_query_embedder: Embedder | None = None,
+    precomputed_query_vecs: np.ndarray | None = None,
 ) -> list[ModeMetrics]:
     db_kb = index.disk_size_bytes(checkpoint=True) / 1024.0
     pool_k = max(rrf_cfg.candidate_pool_k, 20)
+    q_vecs = (
+        precomputed_query_vecs
+        if precomputed_query_vecs is not None
+        else embedder.encode_queries([q.query for q in queries])
+    )
+    active_live_emb = live_query_embedder or embedder
 
     fts_records: list[tuple[str, float, float, float, float, float]] = []
     dense_records: list[tuple[str, float, float, float, float, float]] = []
     hybrid_records: list[tuple[str, float, float, float, float, float]] = []
+    cascaded_records: list[tuple[str, float, float, float, float, float]] = []
+    fast_path_hits = 0
 
-    embedder.encode_queries([queries[0].query])
-
-    for q in queries:
+    for idx, q in enumerate(queries):
         t0 = time.perf_counter()
         fts_hits = index.search_fts(q.query, top_k=pool_k)
         fts_ms = (time.perf_counter() - t0) * 1000.0
@@ -378,65 +436,107 @@ def evaluate_index_three_way(
         r5, h5, rr, ndcg = score_single_ranking(fts_docs, q.relevant_doc_ids)
         fts_records.append((q.query_type, r5, h5, rr, ndcg, fts_ms))
 
+        qv = q_vecs[idx]
         t1 = time.perf_counter()
-        q_vec = embedder.encode_queries([q.query])[0]
-        dense_hits = index.search_dense(q_vec, top_k=pool_k)
-        dense_ms = (time.perf_counter() - t1) * 1000.0
+        dense_hits = index.search_dense(qv, top_k=pool_k)
+        dense_db_ms = (time.perf_counter() - t1) * 1000.0
         dense_docs = _unique_doc_order([h.doc_id for h in dense_hits], limit=10)
         r5, h5, rr, ndcg = score_single_ranking(dense_docs, q.relevant_doc_ids)
-        dense_records.append((q.query_type, r5, h5, rr, ndcg, dense_ms))
+        dense_records.append((q.query_type, r5, h5, rr, ndcg, dense_db_ms))
 
         t2 = time.perf_counter()
-        q_vec_h = embedder.encode_queries([q.query])[0]
-        hybrid_hits = index.search_hybrid(
-            q.query, q_vec_h, rrf_config=rrf_cfg, top_k=10
-        )
-        hybrid_ms = (time.perf_counter() - t2) * 1000.0
+        hybrid_hits = index.search_hybrid(q.query, qv, rrf_config=rrf_cfg, top_k=10)
+        hybrid_db_ms = (time.perf_counter() - t2) * 1000.0
         hybrid_docs = _unique_doc_order([h.doc_id for h in hybrid_hits], limit=10)
         r5, h5, rr, ndcg = score_single_ranking(hybrid_docs, q.relevant_doc_ids)
-        hybrid_records.append((q.query_type, r5, h5, rr, ndcg, hybrid_ms))
+        hybrid_records.append((q.query_type, r5, h5, rr, ndcg, hybrid_db_ms))
 
-    def _summarize(
-        mode_name: str,
-        rows: list[tuple[str, float, float, float, float, float]],
-    ) -> ModeMetrics:
-        latencies = sorted(r[5] for r in rows)
-        by_type: dict[str, dict[str, float]] = {}
-        for qtype in sorted({r[0] for r in rows}):
-            sub = [r for r in rows if r[0] == qtype]
-            by_type[qtype] = {
-                "recall_at_5": statistics.mean(r[1] for r in sub),
-                "hit_rate_at_5": statistics.mean(r[2] for r in sub),
-                "mrr_at_10": statistics.mean(r[3] for r in sub),
-                "ndcg_at_10": statistics.mean(r[4] for r in sub),
-            }
-        return ModeMetrics(
-            mode=mode_name,
-            model_id=embedder.model_id,
-            dim=embedder.dim,
-            vector_type=embedder.vector_type,
-            recall_at_5=statistics.mean(r[1] for r in rows),
-            hit_rate_at_5=statistics.mean(r[2] for r in rows),
-            mrr_at_10=statistics.mean(r[3] for r in rows),
-            ndcg_at_10=statistics.mean(r[4] for r in rows),
-            mean_ms=statistics.mean(latencies),
-            p50_ms=_percentile(latencies, 0.50),
-            p95_ms=_percentile(latencies, 0.95),
-            db_size_kb=db_kb,
-            by_query_type=by_type,
+        casc = index.search_hybrid_cascaded(
+            q.query,
+            active_live_emb,
+            rrf_config=rrf_cfg,
+            gate_config=gate_cfg,
+            top_k=10,
         )
+        if casc.fast_path_used:
+            fast_path_hits += 1
+        casc_docs = _unique_doc_order([h.doc_id for h in casc.hits], limit=10)
+        r5, h5, rr, ndcg = score_single_ranking(casc_docs, q.relevant_doc_ids)
+        cascaded_records.append((q.query_type, r5, h5, rr, ndcg, casc.total_ms))
 
+    fast_pct = 100.0 * fast_path_hits / max(len(queries), 1)
     return [
-        _summarize("FTS5 BM25 Only", fts_records),
-        _summarize("Dense vec0 Only", dense_records),
-        _summarize("Hybrid RRF (FTS5 + vec0)", hybrid_records),
+        _summarize_mode(
+            "FTS5 BM25 Only",
+            embedder.model_id,
+            embedder.dim,
+            embedder.vector_type,
+            db_kb,
+            fts_records,
+            fast_path_pct=100.0,
+        ),
+        _summarize_mode(
+            "Dense vec0 Only (Cached Query)",
+            embedder.model_id,
+            embedder.dim,
+            embedder.vector_type,
+            db_kb,
+            dense_records,
+        ),
+        _summarize_mode(
+            "Hybrid RRF (Cached Query)",
+            embedder.model_id,
+            embedder.dim,
+            embedder.vector_type,
+            db_kb,
+            hybrid_records,
+        ),
+        _summarize_mode(
+            "Cascaded Hybrid RRF (Live Gate)",
+            embedder.model_id,
+            embedder.dim,
+            embedder.vector_type,
+            db_kb,
+            cascaded_records,
+            fast_path_pct=fast_pct,
+        ),
     ]
 
 
+def measure_cold_single_query_latency(
+    model_id: str,
+    queries: list[EvalQuery],
+    cache_dir: Path,
+    sample_count: int = 12,
+) -> dict[str, float]:
+    uncached_emb = FastEmbedAdapter(
+        model_id=model_id,
+        mrl_dim=256 if "nomic" in model_id or "gemma" in model_id else None,
+        vector_type="int8",
+        cache_dir=cache_dir,
+        embedding_cache=None,
+    )
+    uncached_emb.encode_queries([queries[0].query])
+    latencies: list[float] = []
+    for q in queries[:sample_count]:
+        t0 = time.perf_counter()
+        uncached_emb.encode_queries([q.query])
+        latencies.append((time.perf_counter() - t0) * 1000.0)
+    latencies.sort()
+    return {
+        "cold_neural_mean_ms": statistics.mean(latencies),
+        "cold_neural_p50_ms": _percentile(latencies, 0.50),
+        "cold_neural_p95_ms": _percentile(latencies, 0.95),
+    }
+
+
 def run_nomic_gotcha_ablation(
+    model_id: str,
     chunks: list[DocumentChunk],
     queries: list[EvalQuery],
-    cache_dir: Path | None = None,
+    *,
+    cache_dir: Path,
+    embedding_cache: EmbeddingCache | None,
 ) -> dict[str, Any]:
     passages = [
         compose_chunk_passage(c.text, title=c.title, heading_path=c.heading_path)
@@ -445,34 +545,59 @@ def run_nomic_gotcha_ablation(
     titles = [c.title for c in chunks]
     query_strings = [q.query for q in queries]
 
-    probe_emb = build_embedder(
-        "nomic-ai/nomic-embed-text-v1.5",
+    pref_emb = FastEmbedAdapter(
+        model_id=model_id,
         mrl_dim=768,
         use_prefixes=True,
         normalize=False,
         cache_dir=cache_dir,
+        embedding_cache=embedding_cache,
     )
-    raw_sample = probe_emb.encode_documents(passages[:8], titles=titles[:8])
-    raw_norms = np.linalg.norm(raw_sample, axis=1)
+    nopref_emb = FastEmbedAdapter(
+        model_id=model_id,
+        mrl_dim=768,
+        use_prefixes=False,
+        normalize=False,
+        cache_dir=cache_dir,
+        embedding_cache=embedding_cache,
+    )
+
+    raw_doc_pref = pref_emb.encode_documents(passages, titles=titles)
+    raw_q_pref = pref_emb.encode_queries(query_strings)
+    raw_doc_nopref = nopref_emb.encode_documents(passages, titles=titles)
+    raw_q_nopref = nopref_emb.encode_queries(query_strings)
+
+    raw_norms = np.linalg.norm(raw_doc_pref[:8], axis=1)
 
     variants = [
-        ("Prefixes + L2-Norm (Contract)", True, True, "dot"),
-        ("No Prefixes + L2-Norm", False, True, "dot"),
-        ("Prefixes + Unnormalized (L2 Dist)", True, False, "l2"),
-        ("No Prefixes + Unnormalized (L2 Dist)", False, False, "l2"),
+        ("Prefixes + L2-Norm (Contract)", raw_doc_pref, raw_q_pref, True, True, "dot"),
+        ("No Prefixes + L2-Norm", raw_doc_nopref, raw_q_nopref, False, True, "dot"),
+        (
+            "Prefixes + Unnormalized (L2 Dist)",
+            raw_doc_pref,
+            raw_q_pref,
+            True,
+            False,
+            "l2",
+        ),
+        (
+            "No Prefixes + Unnormalized (L2 Dist)",
+            raw_doc_nopref,
+            raw_q_nopref,
+            False,
+            False,
+            "l2",
+        ),
     ]
+
     results: list[dict[str, Any]] = []
-    for label, use_pref, do_norm, metric in variants:
-        emb = build_embedder(
-            "nomic-ai/nomic-embed-text-v1.5",
-            mrl_dim=256,
-            vector_type="float32",
-            use_prefixes=use_pref,
-            normalize=do_norm,
-            cache_dir=cache_dir,
+    for label, raw_d, raw_q, use_pref, do_norm, metric in variants:
+        d_vecs = postprocess_embeddings(
+            raw_d, target_dim=256, normalize=do_norm, vector_type="float32"
         )
-        d_vecs = emb.encode_documents(passages, titles=titles)
-        q_vecs = emb.encode_queries(query_strings)
+        q_vecs = postprocess_embeddings(
+            raw_q, target_dim=256, normalize=do_norm, vector_type="float32"
+        )
 
         r5_list: list[float] = []
         mrr_list: list[float] = []
@@ -485,8 +610,7 @@ def run_nomic_gotcha_ablation(
                 scores = d_vecs @ qv
                 top_idx = np.argsort(-scores)
             else:
-                diffs = d_vecs - qv
-                dists = np.linalg.norm(diffs, axis=1)
+                dists = np.linalg.norm(d_vecs - qv, axis=1)
                 top_idx = np.argsort(dists)
 
             ranked_docs = _unique_doc_order(
@@ -515,6 +639,7 @@ def run_nomic_gotcha_ablation(
         )
 
     return {
+        "model_id": model_id,
         "raw_fastembed_768_norm_min": float(np.min(raw_norms)),
         "raw_fastembed_768_norm_mean": float(np.mean(raw_norms)),
         "raw_fastembed_768_norm_max": float(np.max(raw_norms)),
@@ -524,27 +649,28 @@ def run_nomic_gotcha_ablation(
 
 def _render_tables(
     console: Console,
-    three_way: list[ModeMetrics],
+    four_way: list[ModeMetrics],
     mrl_rows: list[dict[str, Any]],
     ablation: dict[str, Any],
     migration: dict[str, Any],
+    cold_neural: dict[str, float],
+    wall_s: float,
 ) -> None:
-    t1 = Table(title="3-Way Retrieval Benchmark (SQLite FTS5 vs sqlite-vec vs Hybrid RRF)")
+    t1 = Table(title="4-Way Retrieval Benchmark (FTS5 vs vec0 vs RRF vs Cascaded Gate)")
     t1.add_column("Mode", style="bold")
     t1.add_column("Recall@5", justify="right")
     t1.add_column("MRR@10", justify="right")
     t1.add_column("NDCG@10", justify="right")
     t1.add_column("Vague R@5", justify="right")
     t1.add_column("Exact R@5", justify="right")
-    t1.add_column("Hybrid R@5", justify="right")
+    t1.add_column("FastPath%", justify="right")
     t1.add_column("p50 (ms)", justify="right")
     t1.add_column("p95 (ms)", justify="right")
     t1.add_column(".db (KB)", justify="right")
 
-    for m in three_way:
+    for m in four_way:
         vague = m.by_query_type.get("vague_semantic", {}).get("recall_at_5", 0.0)
         exact = m.by_query_type.get("exact_lexical", {}).get("recall_at_5", 0.0)
-        hyb = m.by_query_type.get("hybrid_intent", {}).get("recall_at_5", 0.0)
         t1.add_row(
             m.mode,
             f"{m.recall_at_5:.3f}",
@@ -552,7 +678,7 @@ def _render_tables(
             f"{m.ndcg_at_10:.3f}",
             f"{vague:.3f}",
             f"{exact:.3f}",
-            f"{hyb:.3f}",
+            f"{m.fast_path_pct:.0f}%",
             f"{m.p50_ms:.2f}",
             f"{m.p95_ms:.2f}",
             f"{m.db_size_kb:.1f}",
@@ -565,8 +691,8 @@ def _render_tables(
     t2.add_column("Dense MRR", justify="right")
     t2.add_column("Hybrid R@5", justify="right")
     t2.add_column("Hybrid MRR", justify="right")
-    t2.add_column("Hybrid NDCG@10", justify="right")
-    t2.add_column("p50 (ms)", justify="right")
+    t2.add_column("Cascade R@5", justify="right")
+    t2.add_column("Cascade p50", justify="right")
     t2.add_column(".db (KB)", justify="right")
     for row in mrl_rows:
         t2.add_row(
@@ -575,16 +701,16 @@ def _render_tables(
             f"{row['dense_mrr_at_10']:.3f}",
             f"{row['hybrid_recall_at_5']:.3f}",
             f"{row['hybrid_mrr_at_10']:.3f}",
-            f"{row['hybrid_ndcg_at_10']:.3f}",
-            f"{row['hybrid_p50_ms']:.2f}",
+            f"{row['cascade_recall_at_5']:.3f}",
+            f"{row['cascade_p50_ms']:.2f} ms",
             f"{row['db_size_kb']:.1f}",
         )
     console.print(t2)
 
     t3 = Table(
         title=(
-            f"FastEmbed Nomic-v1.5 Prefix & L2-Norm Gotcha Ablation "
-            f"(Raw 768-d L2 Norm Mean = {ablation['raw_fastembed_768_norm_mean']:.2f})"
+            f"FastEmbed {ablation['model_id']} Prefix & L2-Norm Ablation "
+            f"(Raw 768-d Norm Mean = {ablation['raw_fastembed_768_norm_mean']:.2f})"
         )
     )
     t3.add_column("Variant (MRL-256)", style="bold")
@@ -605,50 +731,86 @@ def _render_tables(
     console.print(t3)
 
     console.print(
-        f"[bold]Model-Swap Migration (768 float32 -> 256 int8):[/bold] "
-        f"{migration['bytes_before'] / 1024.0:.1f} KB -> {migration['bytes_after'] / 1024.0:.1f} KB "
-        f"({migration['size_reduction_pct']:.1f}% smaller) in {migration['elapsed_ms']:.1f} ms | "
-        f"Post-swap Hybrid Recall@5 = {migration['post_hybrid_recall_at_5']:.3f}, "
-        f"MRR@10 = {migration['post_hybrid_mrr_at_10']:.3f}"
+        f"[bold]Cold Single-Query Neural Fallback ({detect_physical_cores()} Physical Cores):[/bold] "
+        f"p50 = {cold_neural['cold_neural_p50_ms']:.2f} ms, "
+        f"mean = {cold_neural['cold_neural_mean_ms']:.2f} ms, "
+        f"p95 = {cold_neural['cold_neural_p95_ms']:.2f} ms"
     )
+    console.print(
+        f"[bold]Zero-Recompute Model-Swap Migration (768 float32 -> 256 int8):[/bold] "
+        f"{migration['bytes_before'] / 1024.0:.1f} KB -> {migration['bytes_after'] / 1024.0:.1f} KB "
+        f"({migration['size_reduction_pct']:.1f}% smaller) in [bold]{migration['elapsed_ms']:.1f} ms[/bold] | "
+        f"Post-swap Hybrid Recall@5 = {migration['post_hybrid_recall_at_5']:.3f}, "
+        f"Cascade Recall@5 = {migration['post_cascade_recall_at_5']:.3f}"
+    )
+    console.print(f"[bold]Total Benchmark Wall Time:[/bold] {wall_s:.2f} s")
 
 
 def run_benchmark(
     *,
-    model_id: str = "nomic-ai/nomic-embed-text-v1.5",
+    model_id: str = "nomic-ai/nomic-embed-text-v1.5-Q",
     extra_models: list[str] | None = None,
     compare_lancedb: bool = False,
+    use_cache: bool = True,
     results_dir: Path = DEFAULT_RESULTS_DIR,
 ) -> dict[str, Any]:
+    t_wall0 = time.perf_counter()
     console = Console()
     results_dir.mkdir(parents=True, exist_ok=True)
     chunk_cfg = ChunkingConfig.from_json(DEFAULT_CONFIG_PATH)
     rrf_cfg = RRFConfig.from_json(DEFAULT_CONFIG_PATH)
+    gate_cfg = CascadeGateConfig.from_json(DEFAULT_CONFIG_PATH)
 
     documents, chunks = load_and_chunk_corpus(chunk_cfg)
     queries = load_queries(DEFAULT_QUERIES_PATH)
 
+    phys_cores = detect_physical_cores()
     console.print(
         f"Loaded [bold]{len(documents)}[/bold] office documents -> "
         f"[bold]{len(chunks)}[/bold] heading-aware chunks | "
-        f"[bold]{len(queries)}[/bold] evaluation queries"
+        f"[bold]{len(queries)}[/bold] queries | "
+        f"model=[bold]{model_id}[/bold] | threads=[bold]{phys_cores}[/bold] physical cores | "
+        f"cache=[bold]{'on' if use_cache else 'cold'}[/bold]"
     )
 
     model_cache = LOCAL_CACHE_DIR / "fastembed_models"
     model_cache.mkdir(parents=True, exist_ok=True)
 
-    primary_db = results_dir / "filewell_nomic_768_f32.db"
-    if primary_db.exists():
-        primary_db.unlink()
+    emb_cache: EmbeddingCache | None = (
+        EmbeddingCache(RAW_EMBEDDING_CACHE_PATH)
+        if use_cache
+        else EmbeddingCache(None)
+    )
 
     primary_emb = build_embedder(
         model_id,
         mrl_dim=768 if "nomic" in model_id or "gemma" in model_id else None,
         vector_type="float32",
         cache_dir=model_cache,
+        embedding_cache=emb_cache,
+        threads=phys_cores,
+    )
+    live_uncached_emb = build_embedder(
+        model_id,
+        mrl_dim=primary_emb.dim,
+        vector_type="float32",
+        cache_dir=model_cache,
+        embedding_cache=None,
+        threads=phys_cores,
     )
 
+    console.print("[1/5] Encoding corpus chunks & queries (length-sorted micro-batches)...")
+    passages = [
+        compose_chunk_passage(c.text, title=c.title, heading_path=c.heading_path)
+        for c in chunks
+    ]
+    titles = [c.title for c in chunks]
+    query_strings = [q.query for q in queries]
+
     t_ingest = time.perf_counter()
+    primary_db = results_dir / "bench_primary_768_f32.db"
+    if primary_db.exists():
+        primary_db.unlink()
     primary_index = HybridSQLiteIndex(
         primary_db,
         dim=primary_emb.dim,
@@ -658,9 +820,22 @@ def run_benchmark(
     primary_index.add_documents_and_chunks(documents, chunks, primary_emb)
     ingest_ms = (time.perf_counter() - t_ingest) * 1000.0
 
-    three_way = evaluate_index_three_way(primary_index, primary_emb, queries, rrf_cfg)
+    primary_q_vecs = primary_emb.encode_queries(query_strings)
+    live_uncached_emb.encode_queries([query_strings[0]])
+
+    console.print("[2/5] Running 4-way evaluation (FTS5 vs Dense vs RRF vs Live Cascaded Gate)...")
+    four_way = evaluate_index_four_way(
+        primary_index,
+        primary_emb,
+        queries,
+        rrf_cfg,
+        gate_cfg,
+        live_query_embedder=live_uncached_emb,
+        precomputed_query_vecs=primary_q_vecs,
+    )
     primary_index.close()
 
+    console.print("[3/5] Running zero-recompute MRL & int8 quantization sweep...")
     mrl_specs: list[tuple[str, int, VectorType]] = [
         ("768-d float32 (3,072 B/vec)", 768, "float32"),
         ("512-d float32 (2,048 B/vec)", 512, "float32"),
@@ -675,23 +850,39 @@ def run_benchmark(
         db_p = results_dir / f"sweep_{dim}_{vtype}.db"
         if db_p.exists():
             db_p.unlink()
-        emb = build_embedder(
-            model_id,
-            mrl_dim=dim,
-            vector_type=vtype,
-            cache_dir=model_cache,
+        emb_proj = (
+            primary_emb.with_projection(mrl_dim=dim, vector_type=vtype)
+            if isinstance(primary_emb, FastEmbedAdapter)
+            else build_embedder(
+                model_id,
+                mrl_dim=dim,
+                vector_type=vtype,
+                cache_dir=model_cache,
+                embedding_cache=emb_cache,
+                threads=phys_cores,
+            )
         )
+        doc_vecs = emb_proj.encode_documents(passages, titles=titles)
+        q_vecs = emb_proj.encode_queries(query_strings)
+
         idx = HybridSQLiteIndex(
             db_p,
             dim=dim,
             vector_type=vtype,
-            model_id=emb.model_id,
+            model_id=emb_proj.model_id,
         )
-        idx.add_documents_and_chunks(documents, chunks, emb)
-        metrics = evaluate_index_three_way(idx, emb, queries, rrf_cfg)
+        idx.add_documents_and_chunks_precomputed(documents, chunks, doc_vecs)
+        metrics = evaluate_index_four_way(
+            idx,
+            emb_proj,
+            queries,
+            rrf_cfg,
+            gate_cfg,
+            live_query_embedder=emb_proj,
+            precomputed_query_vecs=q_vecs,
+        )
         idx.close()
-        dense_m = metrics[1]
-        hyb_m = metrics[2]
+        dense_m, hyb_m, casc_m = metrics[1], metrics[2], metrics[3]
         mrl_rows.append(
             {
                 "label": label,
@@ -702,24 +893,51 @@ def run_benchmark(
                 "hybrid_recall_at_5": hyb_m.recall_at_5,
                 "hybrid_mrr_at_10": hyb_m.mrr_at_10,
                 "hybrid_ndcg_at_10": hyb_m.ndcg_at_10,
-                "hybrid_p50_ms": hyb_m.p50_ms,
+                "cascade_recall_at_5": casc_m.recall_at_5,
+                "cascade_mrr_at_10": casc_m.mrr_at_10,
+                "cascade_p50_ms": casc_m.p50_ms,
+                "cascade_p95_ms": casc_m.p95_ms,
+                "cascade_fast_path_pct": casc_m.fast_path_pct,
                 "db_size_kb": hyb_m.db_size_kb,
             }
         )
         if db_p.exists():
             db_p.unlink()
 
+    console.print("[4/5] Running zero-recompute MRL migration (768 float32 -> 256 int8)...")
     mig_db = results_dir / "migration_test.db"
     shutil.copy2(primary_db, mig_db)
     mig_index = HybridSQLiteIndex(mig_db)
-    target_mig_emb = build_embedder(
-        model_id,
-        mrl_dim=256,
-        vector_type="int8",
-        cache_dir=model_cache,
+    target_mig_emb = (
+        primary_emb.with_projection(mrl_dim=256, vector_type="int8")
+        if isinstance(primary_emb, FastEmbedAdapter)
+        else build_embedder(
+            model_id,
+            mrl_dim=256,
+            vector_type="int8",
+            cache_dir=model_cache,
+            embedding_cache=emb_cache,
+            threads=phys_cores,
+        )
     )
     mig_report = mig_index.migrate_embedder(target_mig_emb)
-    mig_metrics = evaluate_index_three_way(mig_index, target_mig_emb, queries, rrf_cfg)
+    mig_q_vecs = target_mig_emb.encode_queries(query_strings)
+    mig_metrics = evaluate_index_four_way(
+        mig_index,
+        target_mig_emb,
+        queries,
+        rrf_cfg,
+        gate_cfg,
+        live_query_embedder=build_embedder(
+            model_id,
+            mrl_dim=256,
+            vector_type="int8",
+            cache_dir=model_cache,
+            embedding_cache=None,
+            threads=phys_cores,
+        ),
+        precomputed_query_vecs=mig_q_vecs,
+    )
     mig_index.close()
     if mig_db.exists():
         mig_db.unlink()
@@ -735,16 +953,33 @@ def run_benchmark(
         "post_dense_recall_at_5": mig_metrics[1].recall_at_5,
         "post_hybrid_recall_at_5": mig_metrics[2].recall_at_5,
         "post_hybrid_mrr_at_10": mig_metrics[2].mrr_at_10,
+        "post_cascade_recall_at_5": mig_metrics[3].recall_at_5,
+        "post_cascade_p50_ms": mig_metrics[3].p50_ms,
     }
 
-    ablation = run_nomic_gotcha_ablation(chunks, queries, cache_dir=model_cache)
+    console.print("[5/5] Running prefix/L2-norm ablation & cold single-query probe...")
+    ablation = run_nomic_gotcha_ablation(
+        model_id,
+        chunks,
+        queries,
+        cache_dir=model_cache,
+        embedding_cache=emb_cache,
+    )
+    cold_neural = measure_cold_single_query_latency(
+        model_id, queries, cache_dir=model_cache
+    )
 
     extra_model_summaries: list[dict[str, Any]] = []
     for extra_id in extra_models or []:
         extra_db = results_dir / f"extra_{extra_id.replace('/', '_')}.db"
         if extra_db.exists():
             extra_db.unlink()
-        extra_emb = build_embedder(extra_id, cache_dir=model_cache)
+        extra_emb = build_embedder(
+            extra_id,
+            cache_dir=model_cache,
+            embedding_cache=emb_cache,
+            threads=phys_cores,
+        )
         extra_idx = HybridSQLiteIndex(
             extra_db,
             dim=extra_emb.dim,
@@ -752,7 +987,19 @@ def run_benchmark(
             model_id=extra_emb.model_id,
         )
         extra_idx.add_documents_and_chunks(documents, chunks, extra_emb)
-        extra_m = evaluate_index_three_way(extra_idx, extra_emb, queries, rrf_cfg)
+        extra_m = evaluate_index_four_way(
+            extra_idx,
+            extra_emb,
+            queries,
+            rrf_cfg,
+            gate_cfg,
+            live_query_embedder=build_embedder(
+                extra_id,
+                cache_dir=model_cache,
+                embedding_cache=None,
+                threads=phys_cores,
+            ),
+        )
         extra_idx.close()
         extra_model_summaries.append(
             {
@@ -768,19 +1015,14 @@ def run_benchmark(
         lance_dir = results_dir / "lancedb_compare"
         if lance_dir.exists():
             shutil.rmtree(lance_dir)
-        passages = [
-            compose_chunk_passage(c.text, title=c.title, heading_path=c.heading_path)
-            for c in chunks
-        ]
-        vecs = primary_emb.encode_documents(passages, titles=[c.title for c in chunks])
+        vecs = primary_emb.encode_documents(passages, titles=titles)
         lance_idx = LanceDBComparisonIndex(lance_dir)
         lance_idx.add_chunks(chunks, vecs)
         latencies: list[float] = []
         r5s: list[float] = []
-        for q in queries:
+        for q_idx, q in enumerate(queries):
             t0 = time.perf_counter()
-            qv = primary_emb.encode_queries([q.query])[0]
-            hits = lance_idx.search_dense(qv, top_k=10)
+            hits = lance_idx.search_dense(primary_q_vecs[q_idx], top_k=10)
             latencies.append((time.perf_counter() - t0) * 1000.0)
             docs_ord = _unique_doc_order([h.doc_id for h in hits], limit=10)
             r5, _, _, _ = score_single_ranking(docs_ord, q.relevant_doc_ids)
@@ -788,16 +1030,23 @@ def run_benchmark(
         lancedb_summary = {
             "recall_at_5": statistics.mean(r5s),
             "p50_ms": _percentile(sorted(latencies), 0.50),
-            "disk_size_kb": lance_idx.disk_size_kb()
-            if hasattr(lance_idx, "disk_size_kb")
-            else lance_idx.disk_size_bytes() / 1024.0,
+            "disk_size_kb": lance_idx.disk_size_bytes() / 1024.0,
         }
         shutil.rmtree(lance_dir, ignore_errors=True)
 
     if primary_db.exists():
         primary_db.unlink()
 
-    _render_tables(console, three_way, mrl_rows, ablation, migration_summary)
+    wall_s = time.perf_counter() - t_wall0
+    _render_tables(
+        console,
+        four_way,
+        mrl_rows,
+        ablation,
+        migration_summary,
+        cold_neural,
+        wall_s,
+    )
 
     summary_payload = {
         "corpus": {
@@ -810,14 +1059,26 @@ def run_benchmark(
             "clean_bytes_total": sum(d.clean_bytes for d in documents),
             "ingest_ms": ingest_ms,
         },
+        "runtime": {
+            "primary_model": model_id,
+            "physical_cores": phys_cores,
+            "persistent_cache_enabled": use_cache,
+            "cache_hits": emb_cache.hits if emb_cache else 0,
+            "cache_misses": emb_cache.misses if emb_cache else 0,
+            "total_wall_seconds": wall_s,
+            **cold_neural,
+        },
         "primary_model": model_id,
-        "three_way": [asdict(m) for m in three_way],
+        "four_way": [asdict(m) for m in four_way],
         "mrl_quantization_sweep": mrl_rows,
         "nomic_gotcha_ablation": ablation,
         "model_swap_migration": migration_summary,
         "extra_models": extra_model_summaries,
         "lancedb_comparison": lancedb_summary,
     }
+    if emb_cache is not None:
+        emb_cache.close()
+
     summary_path = results_dir / "benchmark_summary.json"
     summary_path.write_text(
         json.dumps(summary_payload, indent=2), encoding="utf-8"
@@ -828,11 +1089,11 @@ def run_benchmark(
 
 def main() -> None:
     parser = argparse.ArgumentParser(
-        description="Run local SQLite FTS5 + sqlite-vec + RRF benchmark"
+        description="Run optimized local SQLite FTS5 + sqlite-vec + Cascaded RRF benchmark"
     )
     parser.add_argument(
         "--model",
-        default="nomic-ai/nomic-embed-text-v1.5",
+        default="nomic-ai/nomic-embed-text-v1.5-Q",
         help="Primary embedding model ID",
     )
     parser.add_argument(
@@ -846,11 +1107,17 @@ def main() -> None:
         action="store_true",
         help="Run optional LanceDB 0.42.1 dense comparison when installed",
     )
+    parser.add_argument(
+        "--no-cache",
+        action="store_true",
+        help="Ignore persistent disk raw embedding cache to measure cold build timing",
+    )
     args = parser.parse_args()
     run_benchmark(
         model_id=args.model,
         extra_models=args.extra_model,
         compare_lancedb=args.compare_lancedb,
+        use_cache=not args.no_cache,
     )
 
 
