@@ -7,7 +7,7 @@
     "queries": 60,
     "raw_bytes_total": 98718,
     "clean_bytes_total": 79965,
-    "ingest_ms": 60.131800011731684
+    "ingest_ms": 55.080799967981875
   },
   "runtime": {
     "primary_model": "nomic-ai/nomic-embed-text-v1.5-Q",
@@ -15,10 +15,10 @@
     "persistent_cache_enabled": true,
     "cache_hits": 2026,
     "cache_misses": 0,
-    "total_wall_seconds": 9.174076600000262,
-    "cold_neural_mean_ms": 29.561249995216105,
-    "cold_neural_p50_ms": 28.83509994717315,
-    "cold_neural_p95_ms": 42.47965993126853
+    "total_wall_seconds": 7.88749730004929,
+    "cold_neural_mean_ms": 26.714308332884684,
+    "cold_neural_p50_ms": 26.64210001239553,
+    "cold_neural_p95_ms": 30.779934977181256
   },
   "primary_model": "nomic-ai/nomic-embed-text-v1.5-Q",
   "four_way": [
@@ -31,9 +31,9 @@
       "hit_rate_at_5": 1.0,
       "mrr_at_10": 1.0,
       "ndcg_at_10": 1.0,
-      "mean_ms": 1.4129316628289719,
-      "p50_ms": 1.1703000054694712,
-      "p95_ms": 3.528954938519746,
+      "mean_ms": 1.1015349979667615,
+      "p50_ms": 0.9704999974928796,
+      "p95_ms": 1.9711199856828898,
       "db_size_kb": 3380.0,
       "fast_path_pct": 100.0,
       "by_query_type": {
@@ -66,9 +66,9 @@
       "hit_rate_at_5": 0.9833333333333333,
       "mrr_at_10": 0.9611111111111111,
       "ndcg_at_10": 0.9666666666666667,
-      "mean_ms": 7.658095005899668,
-      "p50_ms": 7.42869998794049,
-      "p95_ms": 11.656279978342354,
+      "mean_ms": 6.3929333293344826,
+      "p50_ms": 6.193250010255724,
+      "p95_ms": 8.78042500698939,
       "db_size_kb": 3380.0,
       "fast_path_pct": 0.0,
       "by_query_type": {
@@ -101,9 +101,9 @@
       "hit_rate_at_5": 1.0,
       "mrr_at_10": 0.9916666666666667,
       "ndcg_at_10": 0.993848829226191,
-      "mean_ms": 8.968513340611631,
-      "p50_ms": 8.625549962744117,
-      "p95_ms": 13.394705014070494,
+      "mean_ms": 7.657811664588128,
+      "p50_ms": 7.454849954228848,
+      "p95_ms": 12.006725009996444,
       "db_size_kb": 3380.0,
       "fast_path_pct": 0.0,
       "by_query_type": {
@@ -136,9 +136,9 @@
       "hit_rate_at_5": 1.0,
       "mrr_at_10": 1.0,
       "ndcg_at_10": 1.0,
-      "mean_ms": 15.787821660827225,
-      "p50_ms": 1.8831999623216689,
-      "p95_ms": 51.54166496358812,
+      "mean_ms": 12.63104333775118,
+      "p50_ms": 1.8641999922692776,
+      "p95_ms": 43.60547000542283,
       "db_size_kb": 3380.0,
       "fast_path_pct": 66.66666666666667,
       "by_query_type": {
@@ -175,8 +175,8 @@
       "hybrid_ndcg_at_10": 0.993848829226191,
       "cascade_recall_at_5": 1.0,
       "cascade_mrr_at_10": 1.0,
-      "cascade_p50_ms": 1.1178000131621957,
-      "cascade_p95_ms": 7.830529980128631,
+      "cascade_p50_ms": 1.2074499973095953,
+      "cascade_p95_ms": 6.480235076742247,
       "cascade_fast_path_pct": 66.66666666666667,
       "db_size_kb": 3380.0
     },
@@ -191,8 +191,8 @@
       "hybrid_ndcg_at_10": 0.993848829226191,
       "cascade_recall_at_5": 1.0,
       "cascade_mrr_at_10": 1.0,
-      "cascade_p50_ms": 1.4808499836362898,
-      "cascade_p95_ms": 5.620580003596842,
+      "cascade_p50_ms": 1.2950500240549445,
+      "cascade_p95_ms": 5.318199982866644,
       "cascade_fast_path_pct": 66.66666666666667,
       "db_size_kb": 2356.0
     },
@@ -207,8 +207,8 @@
       "hybrid_ndcg_at_10": 0.993848829226191,
       "cascade_recall_at_5": 1.0,
       "cascade_mrr_at_10": 1.0,
-      "cascade_p50_ms": 1.3044999213889241,
-      "cascade_p95_ms": 4.117700021015479,
+      "cascade_p50_ms": 0.8717499440535903,
+      "cascade_p95_ms": 4.284159978851676,
       "cascade_fast_path_pct": 66.66666666666667,
       "db_size_kb": 1332.0
     },
@@ -223,8 +223,8 @@
       "hybrid_ndcg_at_10": 0.9876976584523819,
       "cascade_recall_at_5": 1.0,
       "cascade_mrr_at_10": 1.0,
-      "cascade_p50_ms": 1.4365999959409237,
-      "cascade_p95_ms": 5.799215019214898,
+      "cascade_p50_ms": 0.8688999805599451,
+      "cascade_p95_ms": 2.233169990358874,
       "cascade_fast_path_pct": 66.66666666666667,
       "db_size_kb": 564.0
     },
@@ -239,8 +239,8 @@
       "hybrid_ndcg_at_10": 0.9810225519357798,
       "cascade_recall_at_5": 1.0,
       "cascade_mrr_at_10": 1.0,
-      "cascade_p50_ms": 1.1495999642647803,
-      "cascade_p95_ms": 3.123145009158179,
+      "cascade_p50_ms": 0.8291499689221382,
+      "cascade_p95_ms": 2.0135350350756194,
       "cascade_fast_path_pct": 66.66666666666667,
       "db_size_kb": 436.0
     }
@@ -312,13 +312,13 @@
     "schema_recreated": true,
     "bytes_before": 3461120,
     "bytes_after": 577536,
-    "elapsed_ms": 24.970100028440356,
+    "elapsed_ms": 19.917100085876882,
     "size_reduction_pct": 83.31360946745562,
     "post_dense_recall_at_5": 0.95,
     "post_hybrid_recall_at_5": 1.0,
     "post_hybrid_mrr_at_10": 0.9833333333333333,
     "post_cascade_recall_at_5": 1.0,
-    "post_cascade_p50_ms": 1.6157999634742737
+    "post_cascade_p50_ms": 1.2453499948605895
   },
   "extra_models": [],
   "lancedb_comparison": null
